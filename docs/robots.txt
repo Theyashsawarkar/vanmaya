@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://blogs.theyashsawarkar.dev/sitemap.xml

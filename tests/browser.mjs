@@ -1,0 +1,82 @@
+// A walk through the built site in headless Chromium: going back from the portfolio, resuming, likes, search, sort.
+// Needs playwright-core in PW_DIR (default ~/.cache/vanmaya: npm i --prefix ~/.cache/vanmaya playwright-core) and a site served at BASE (default http://127.0.0.1:8765)
+// with tests/fixtures/posts, and any page at AWAY standing in for the portfolio. scripts/test-browser.sh does all that.
+import { createRequire } from "node:module";
+import os from "node:os";
+
+const { chromium } = createRequire((process.env.PW_DIR || os.homedir() + "/.cache/vanmaya") + "/")("playwright-core");
+
+const B = process.env.BASE || "http://127.0.0.1:8765";
+const AWAY = process.env.AWAY || "http://127.0.0.1:8766/";
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium", args: ["--disable-gpu"] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const page = await ctx.newPage();
+const errors = [];
+let failed = 0;
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("response", (r) => r.status() >= 400 && !r.url().includes("draft-one") && errors.push(r.status() + " " + r.url()));
+page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) failed++; };
+
+// back from the portfolio lands where you were
+await page.goto(B + "/p/never-post-twice/");
+await page.evaluate(() => scrollTo(0, 900));
+await page.waitForTimeout(300);
+await page.goto(AWAY);
+await page.goBack();
+await page.waitForTimeout(800);
+const y = await page.evaluate(() => scrollY);
+ok(Math.abs(y - 900) < 40, `back from the portfolio restores the scroll (${y})`);
+
+// every "Yash Sawarkar" goes to the portfolio
+const hrefs = await page.$$eval("a", (as) => as.filter((a) => /Yash Sawarkar/.test(a.textContent)).map((a) => a.href));
+ok(hrefs.length >= 3 && hrefs.every((h) => h === "https://theyashsawarkar.dev/"), `the name links to the portfolio (${hrefs.length} links)`);
+
+// a later visit offers to resume
+await page.evaluate(() => scrollTo(0, document.body.scrollHeight * 0.4));
+await page.waitForTimeout(1200);
+await page.evaluate(() => scrollBy(0, 5));
+await page.waitForTimeout(900);
+await page.goto(B + "/");
+await page.waitForTimeout(500);
+ok(await page.isVisible("#resume .resume"), "home shows Continue reading");
+await page.goto(B + "/p/never-post-twice/");
+await page.waitForTimeout(1500);
+ok(/Pick up where you left off/.test(await page.textContent("#toast")), "the post offers Resume");
+await page.click("#toast button.primary");
+await page.waitForTimeout(900);
+ok(await page.evaluate(() => scrollY) > 300, "Resume scrolls to where you were");
+
+// like, without the likes API: kept in this browser
+await page.click("#like");
+ok((await page.getAttribute("#like", "aria-pressed")) === "true", "Like turns on");
+await page.keyboard.press("l");
+ok((await page.getAttribute("#like", "aria-pressed")) === "false", "l turns it off");
+
+// search
+await page.goto(B + "/");
+await page.keyboard.press("/");
+await page.waitForTimeout(400);
+await page.keyboard.type("browser SAFELY");
+await page.waitForTimeout(200);
+ok((await page.$$(".res")).length === 1, "search: any case, words in any order");
+await page.keyboard.type(" zzz");
+await page.waitForTimeout(100);
+ok(/Nothing matches/.test(await page.textContent("#results")), "search: the empty state names the search");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(100);
+ok(!(await page.isVisible("#sheet.on")), "Esc closes search");
+
+// sort
+await page.click(".sortbtn > button");
+await page.click(".menu button[data-k=az]");
+await page.waitForTimeout(700);
+const titles = await page.$$eval("#list .card", (cs) => cs.map((c) => c.dataset.title));
+ok(JSON.stringify(titles) === JSON.stringify([...titles].sort((a, b) => a.localeCompare(b))), "sort A–Z");
+ok(!(await page.$(".menu button[data-k=liked]")), "no Most liked without the likes API");
+
+ok(errors.length === 0, "no JavaScript errors " + JSON.stringify(errors));
+// drafts are never published
+ok((await page.goto(B + "/p/draft-one/")).status() === 404, "drafts aren't published");
+await browser.close();
+process.exit(failed ? 1 : 0);

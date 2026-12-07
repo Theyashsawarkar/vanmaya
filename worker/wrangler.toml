@@ -1,0 +1,16 @@
+# The blog's likes: a Worker with a D1 database, at https://likes.theyashsawarkar.dev
+# Deploy: cd worker && npx wrangler deploy   (schema: npx wrangler d1 execute vanmaya-likes --remote --file schema.sql)
+# The salt is a secret: npx wrangler secret put SALT
+name = "vanmaya-likes"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "likes.theyashsawarkar.dev", custom_domain = true }]
+
+[vars]
+SITE = "https://blogs.theyashsawarkar.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vanmaya-likes"
+database_id = "d3291662-ccc7-4186-81a0-bc728a33e6ed"

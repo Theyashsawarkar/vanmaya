@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel><title>Yash Sawarkar · Blog</title><link>https://blogs.theyashsawarkar.dev/</link><description>Notes from building my own desktop, tools and agents: the problem, how it was solved, the code and the numbers.</description>
+<language>en</language><atom:link href="https://blogs.theyashsawarkar.dev/feed.xml" rel="self" type="application/rss+xml"/>
+</channel></rss>

@@ -1,0 +1,39 @@
+# Vāṅmaya: the blog at https://blogs.theyashsawarkar.dev, built by scripts/build.py into docs/.
+title = "Yash Sawarkar · Blog"
+name = "vanmaya"
+sanskrit = "वाङ्मय"
+meaning = "made of words: literature, all that is spoken and written"
+domain = "blogs.theyashsawarkar.dev"
+author = "Yash Sawarkar"
+# Every "Yash Sawarkar" on the site opens the portfolio.
+author_url = "https://theyashsawarkar.dev/"
+description = "Notes from building my own desktop, tools and agents: the problem, how it was solved, the code and the numbers."
+github = "https://github.com/Theyashsawarkar"
+linkedin = "https://www.linkedin.com/in/theyashsawarkar/"
+x = "https://x.com/theyashsawarkar"
+# The likes Worker (worker/). Empty: likes stay in each reader's browser, no counts are shown.
+likes_api = "https://likes.theyashsawarkar.dev"
+
+shloka = "अनुद्वेगकरं वाक्यं सत्यं प्रियहितं च यत्।\nस्वाध्यायाभ्यसनं चैव वाङ्मयं तप उच्यते।।"
+shloka_meaning = "Words that cause no distress, that are true, pleasant and beneficial, and the regular practice of study: this is called the austerity of speech (vāṅmaya tapas)."
+shloka_source = "Bhagavad Gītā 17.15"
+
+[categories.linux]
+title = "Linux desktop"
+blurb = "Sway, GTK4 and a desktop built from scratch to feel fast: bars, panels, popups and the tools inside them."
+
+[categories.ai]
+title = "AI agents"
+blurb = "Agents that use my browser, phone, mail and terminal safely: what they may touch, and how they are stopped."
+
+[categories.backend]
+title = "Backend & infra"
+blurb = "Servers, databases, queues and the bill: lessons from running things in production."
+
+[categories.mobile]
+title = "Mobile"
+blurb = "Android apps that are true dark, fast and honest about what they do."
+
+[categories.devlog]
+title = "Devlog"
+blurb = "The week in what I built: short, with links."
