@@ -17,6 +17,9 @@ likes_api = "https://likes.theyashsawarkar.dev"
 shloka = "अनुद्वेगकरं वाक्यं सत्यं प्रियहितं च यत्।\nस्वाध्यायाभ्यसनं चैव वाङ्मयं तप उच्यते।।"
 shloka_meaning = "Words that cause no distress, that are true, pleasant and beneficial, and the regular practice of study: this is called the austerity of speech (vāṅmaya tapas)."
 shloka_source = "Bhagavad Gītā 17.15"
+# the footer's sign-off
+signature = "Yash"
+signoff = "Thanks for reading. I write about the desktop, tools and agents I build, and what I learn running them."
 
 [categories.linux]
 title = "Linux desktop"

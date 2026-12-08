@@ -102,6 +102,14 @@ def slugify(text):
     return re.sub(r"[\s_-]+", "-", s).strip("-") or "section"
 
 
+FOOT_ICONS = {   # the footer's links: line icons like the rest of the site
+    "rss": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.4" fill="currentColor"/></svg>',
+    "gh": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>',
+    "li": '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 10.5V16M8 7.5v.01M12 16v-3.2a2.3 2.3 0 0 1 4.6 0V16M12 10.5V16"/></svg>',
+    "x": '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.4l-5.8-7.58-6.64 7.58H.47l8.6-9.83L0 1.15h7.6l5.24 6.93Zm-1.29 19.5h2.04L6.49 3.24H4.3Z"/></svg>',
+}
+
+
 def plain(title):
     """A heading for the contents list: without the emoji it starts with (they stay in the post)."""
     t = title.strip()
@@ -334,10 +342,17 @@ class Site:
     def footer(self):
         a = self.cfg
         verse = esc(a["shloka"]).replace("\n", "<br>")
-        return f'''<footer class="glass">
-  <div class="who"><a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a><span>© {max((p["date"].year for p in self.posts), default=a.get("since", 2026))} · written with <a href="https://kirti.theyashsawarkar.dev/">Kīrti</a></span></div>
-  <figure class="verse"><blockquote lang="sa">{verse}</blockquote><figcaption>{esc(a["shloka_meaning"])} <cite>{esc(a["shloka_source"])}</cite></figcaption></figure>
-  <div class="links"><a href="/feed.xml">RSS</a><a href="{esc(a["github"])}" rel="me noopener">GitHub</a><a href="{esc(a["linkedin"])}" rel="me noopener">LinkedIn</a><a href="{esc(a["x"])}" rel="me noopener">X</a></div>
+        year = max((p["date"].year for p in self.posts), default=a.get("since", 2026))
+        links = "".join(
+            f'<a class="fl {cls}" href="{esc(url)}"{rel} aria-label="{name}"><span class="ic">{FOOT_ICONS[cls]}</span>'
+            f'<span class="lb" aria-hidden="true">{name}</span></a>'
+            for cls, name, url, rel in (("rss", "RSS", "/feed.xml", ""), ("gh", "GitHub", a["github"], ' rel="me noopener"'),
+                                        ("li", "LinkedIn", a["linkedin"], ' rel="me noopener"'), ("x", "X", a["x"], ' rel="me noopener"')))
+        return f'''<footer class="signoff">
+  <p class="sig">— {esc(a.get("signature", a["author"].split()[0]))}</p>
+  <p class="note">{esc(a.get("signoff", ""))}</p>
+  <blockquote class="verse"><p lang="sa">{verse}</p><p class="en">{esc(a["shloka_meaning"])}</p><cite>{esc(a["shloka_source"])}</cite></blockquote>
+  <div class="row"><span class="small">© {year} · <a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a> · written with <a href="https://kirti.theyashsawarkar.dev/">Kīrti</a></span><nav class="links" aria-label="Elsewhere">{links}</nav></div>
 </footer>'''
 
     def page(self, path, title, desc, body, current="", kind="website", extra_head="", page_class=""):

@@ -46,7 +46,7 @@
         if (c.classList.contains("card")) {
           const dx = x / r.width - 0.5, dy = y / r.height - 0.5;
           c.style.transform = `translateY(-6px) rotateY(${dx * 6}deg) rotateX(${-dy * 6}deg)`;
-          c.style.transition = "transform .2s ease-out, background .4s";
+          c.style.transition = "transform .9s cubic-bezier(.22,1,.36,1), background .6s";   // trails the pointer like water
         }
       });
       c.addEventListener("pointerleave", () => { c.style.transform = ""; c.style.transition = ""; });
@@ -123,14 +123,14 @@
     if (had !== undefined) counts[s] = Math.max(0, had + (on ? 1 : -1));
     const num = $("#likes-num");
     if (num && !reduce && had !== undefined) {
-      num.style.transition = "transform .18s ease-in";
+      num.style.transition = "transform .35s cubic-bezier(.45,0,.2,1)";
       num.style.transform = `translateY(${on ? "-" : ""}100%)`;
       setTimeout(() => {
         paintLikeButton();
         num.style.transition = "none";
         num.style.transform = `translateY(${on ? "" : "-"}100%)`;
         requestAnimationFrame(() => requestAnimationFrame(() => { num.style.transition = ""; num.style.transform = ""; }));
-      }, 180);
+      }, 350);
     } else paintLikeButton();
     likeBtn.classList.remove("pop");
     if (on && !reduce) { void likeBtn.offsetWidth; likeBtn.classList.add("pop"); }

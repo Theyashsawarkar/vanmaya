@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The footer is a sign-off: "— Yash" in the serif, a line about the blog (`signature`, `signoff` in blog.toml), the verse as an epigraph, then RSS, GitHub, LinkedIn and X as the same glass spheres as the post's buttons (their name slides out to the right, pushing the others along).
+- One motion for the whole site: a gentle ease in and out (`--fluid`) at a calm pace (`--t` .85 s, colours .6 s) on every hover, sheet, card and button; names open after a short rest (.12 s), the like beats without a bounce, page cross-fades are slower, and a card's tilt trails the pointer.
 - The reading bar at the top follows the page exactly like the scrollbar (it used to count only the post's text, so it ran ahead of the scroll). The browser test checks it at 0, 25, 50, 75 and 100% down the page, also after a resize.
 - A post's "On this page" is a thin line beside the titles with a near-white marker that slides to the section you're in and grows as you read through it; the titles leave out their emoji (they stay in the post).
 - Like, copy link, share and back to the top are separate glass spheres on the right, like the portfolio's links: pointing at one slides its name out to the left in its colour (like red, share blue). Back to the top is first and shows once you've scrolled; the like button says Liked. On a phone they sit in a row along the bottom.
