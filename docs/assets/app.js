@@ -20,8 +20,9 @@
   /* ── toast ── */
   const toastEl = $("#toast");
   let toastTimer;
-  function toast(text, actions = [], ms = 1800) {
+  function toast(text, actions = [], ms = 1800, kind = "") {
     if (!toastEl) return;
+    toastEl.dataset.kind = kind;
     toastEl.innerHTML = `<span>${esc(text)}</span>` + actions.map((a, i) => `<button type="button" data-i="${i}" class="${a.primary ? "primary" : ""}">${esc(a.label)}</button>`).join("");
     $$("button", toastEl).forEach((b) => b.addEventListener("click", () => { actions[+b.dataset.i].run(); hideToast(); }));
     toastEl.classList.add("on");
@@ -104,7 +105,7 @@
     });
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     const st = $("#stat-likes");
-    if (st && API && Object.keys(counts).length) { st.hidden = false; $("b", st).textContent = total.toLocaleString(); }
+    if (st && API && Object.keys(counts).length) { st.hidden = false; $("b", st).textContent = total.toLocaleString(); $("span", st).textContent = total === 1 ? "like" : "likes"; }
   }
   async function loadCounts() {
     if (!API) return;
@@ -385,7 +386,7 @@
   function paintSide() {
     $$(".res", results).forEach((x) => { const on = +x.dataset.i === sel; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
     const it = items[sel];
-    hintEl.innerHTML = `<span>↑ ↓ move</span><span>↵ ${it && it.s ? "add filter" : "open"}</span><span>tab add filter</span>${tokens.length ? "<span>⌫ remove filter</span>" : ""}<span>esc ${q.value ? "clear" : "close"}</span>`;
+    hintEl.innerHTML = `<span>↑ ↓ move</span><span>↵ ${it && it.s ? "add filter" : "open"}</span>${tokens.length ? "<span>⌫ remove filter</span>" : ""}<span>esc ${q.value ? "clear" : "close"}</span>`;
     const p = it && it.p;
     prevEl.innerHTML = p ? `<div class="pv-cov">${p.i ? `<img src="${esc(p.i)}" alt="">` : `<span class="cover art-${esc(p.c)}" style="display:block;height:100%"></span>`}</div>` +
       `<small>${esc(p.ct)} · ${fmtDate(p.date)} · ${p.m} min</small><h4>${esc(p.t)}</h4><p>${esc(p.d)}</p>` +
@@ -633,13 +634,17 @@
     if (post && how === "navigate" && !location.hash) {
       const r = store.get(READ_KEY, {})[post.dataset.slug];
       if (r && r.p > 0.05 && r.p < 0.96) {
-        const t = setTimeout(() => toast(`Pick up where you left off · ${Math.round(r.p * 100)}%`, [
+        // reading on your own answers it: a scroll before it shows means no offer, and a scroll while it shows puts it away
+        let read = false;
+        const own = () => { read = true; if (toastEl && toastEl.dataset.kind === "resume") hideToast(); };
+        ["wheel", "touchmove", "keydown"].forEach((ev) => addEventListener(ev, own, { ...on, once: true, passive: true }));
+        const t = setTimeout(() => !read && toast(`Pick up where you left off · ${Math.round(r.p * 100)}%`, [
           { label: "Resume", primary: true, run: () => {
             const top = prose.getBoundingClientRect().top + scrollY - innerHeight * 0.35 + r.p * prose.offsetHeight;
             glideTo(Math.max(0, top));
           } },
           { label: "Start over", run: () => { const all = store.get(READ_KEY, {}); delete all[post.dataset.slug]; store.set(READ_KEY, all); } },
-        ], 9000), 900);
+        ], 9000, "resume"), 900);
         signal.addEventListener("abort", () => clearTimeout(t));
       }
     }

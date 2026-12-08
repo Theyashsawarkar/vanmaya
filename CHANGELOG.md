@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tested by hand in Zen (sutradhar): the background light is now soft radial gradients that step six times a second instead of 110px-blurred discs moving every frame (the glass above re-blurred them on every frame; on the portfolio that cost Firefox a third of its frames). "Pick up where you left off" goes away as soon as you scroll, read or press a key yourself, and isn't offered if you already have; messages float above the dock and the nav's name tag (they used to overlap it) in dense glass that reads over any text. The home stats say "1 topic" and "1 like". The search footer no longer repeats what Tab does. The trip check measures from the click reaching the page (how long Playwright's click takes to return varies).
+
 - Pointing at a nav tab never widens it: its name floats above the bar in a small glass tag that follows the lens, so the bar keeps its width and the current page's capsule never moves. The browser test checks it.
 - The latest click wins: a click (or Back) during a trip takes over, the pill turns to it at once, and you land where you clicked last (clicks used to be ignored until a trip ended). The pill is now `dock-pill`, a class nothing else uses, and moves on frames that always come.
 - What must happen never waits on animation frames: showing the page, restoring your place, reading progress and the scroll glide run on the next frame or within 40 ms (some views pause animation frames; headless WebKit has none, and the page used to stay hidden there). Your place in a post is also kept the moment you leave it (another page, a link out, closing the tab).

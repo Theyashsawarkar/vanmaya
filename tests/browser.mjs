@@ -225,9 +225,12 @@ ok(curves.length === 1, "one easing curve for every transition " + JSON.stringif
 await page.goto(B + "/"); await page.waitForTimeout(1200);
 { const tabsNow = await page.$$("nav.dock .tabs:not(.pill-ink) a"); const target = await tabsNow.at(-1).getAttribute("href");
   const x0 = await page.evaluate(() => document.querySelector("nav.dock .dock-pill")?.getBoundingClientRect().left ?? -1);
+  // look 400 ms after the click reaches the page (how long Playwright's click takes to return varies with load)
+  await page.evaluate(() => addEventListener("click", () => setTimeout(() => { window.__mid = { leaving: document.documentElement.classList.contains("leaving"),
+    x: document.querySelector("nav.dock .dock-pill").getBoundingClientRect().left, url: location.pathname }; }, 400), { capture: true, once: true }));
   await tabsNow.at(-1).click();
-  await page.waitForTimeout(500);
-  const mid = await page.evaluate(() => ({ leaving: document.documentElement.classList.contains("leaving"), x: document.querySelector("nav.dock .dock-pill").getBoundingClientRect().left, url: location.pathname }));
+  await page.waitForFunction(() => window.__mid, null, { timeout: 3000 }).catch(() => {});
+  const mid = await page.evaluate(() => window.__mid || {});
   await page.waitForURL("**" + target, { timeout: 4000 }).catch(() => {});
   ok(mid.leaving && mid.url === "/" && mid.x !== x0, "a tab click glides the pill and fades the page before leaving " + JSON.stringify({ x0, ...mid }));
   ok(new URL(page.url()).pathname === target, "and then arrives at " + target); }

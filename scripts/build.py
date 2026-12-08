@@ -424,7 +424,7 @@ class Site:
   <h1><span class="line"><span>Things I built,</span></span><span class="line"><span><em>and what broke.</em></span></span></h1>
   <div class="hero-foot">
     <p>{esc(a["description"])}</p>
-    <div class="stats"><div class="stat glass"><b>{len(ps)}</b><span>{"post" if len(ps) == 1 else "posts"}</span></div><div class="stat glass"><b>{len({p["category"] for p in ps}) or len(self.cats)}</b><span>topics</span></div><div class="stat glass" id="stat-likes" hidden><b></b><span>likes</span></div></div>
+    <div class="stats"><div class="stat glass"><b>{len(ps)}</b><span>{"post" if len(ps) == 1 else "posts"}</span></div><div class="stat glass"><b>{(nt := len({p["category"] for p in ps}) or len(self.cats))}</b><span>{"topic" if nt == 1 else "topics"}</span></div><div class="stat glass" id="stat-likes" hidden><b></b><span>likes</span></div></div>
   </div>
 </section>'''
         if not ps:

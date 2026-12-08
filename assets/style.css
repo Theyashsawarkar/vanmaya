@@ -39,9 +39,12 @@ svg{display:block}
 
 /* ambient light: dim and neutral, so the glass has something to bend on true black */
 .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.ambient i{position:absolute;border-radius:50%;filter:blur(110px);will-change:transform}
-.ambient i:nth-child(1){width:720px;height:720px;left:-220px;top:-260px;background:#8e9ab8;opacity:.10;animation:d1 40s ease-in-out infinite alternate}
-.ambient i:nth-child(2){width:560px;height:560px;right:-180px;top:38vh;background:#b8a898;opacity:.07;animation:d2 48s ease-in-out infinite alternate}
+/* each glow is a soft radial gradient, not a blurred disc: the same light, but nothing to re-blur every frame as it
+   drifts (a 110px filter blur under the glass cost Firefox a third of its frames). It moves a few pixels a second, so
+   it steps six times a second, too small to see, and the glass above re-blurs 6 times a second instead of 60 */
+.ambient i{position:absolute;border-radius:50%;will-change:transform}
+.ambient i:nth-child(1){width:1160px;height:1160px;left:-440px;top:-480px;background:radial-gradient(closest-side,rgba(142,154,184,1),rgba(142,154,184,0.82) 30%,rgba(142,154,184,0.45) 55%,rgba(142,154,184,0.14) 78%,rgba(142,154,184,0));opacity:.10;animation:d1 40s steps(240) infinite alternate}
+.ambient i:nth-child(2){width:1000px;height:1000px;right:-400px;top:calc(38vh - 220px);background:radial-gradient(closest-side,rgba(184,168,152,1),rgba(184,168,152,0.82) 30%,rgba(184,168,152,0.45) 55%,rgba(184,168,152,0.14) 78%,rgba(184,168,152,0));opacity:.07;animation:d2 48s steps(288) infinite alternate}
 @keyframes d1{to{transform:translate(140px,110px) scale(1.12)}}
 @keyframes d2{to{transform:translate(-120px,-80px) scale(.9)}}
 .grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -390,9 +393,11 @@ main:focus{outline:none}
   .fab.on{translate:50% 0}
   .sp{width:46px;height:46px}.sp .ic{width:44px}
 }
-.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;padding:8px 8px 8px 18px;border-radius:999px;font-size:14px;z-index:70;transition:opacity var(--t-color) var(--fluid),transform var(--t) var(--fluid);pointer-events:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;padding:8px 8px 8px 18px;border-radius:999px;font-size:14px;z-index:70;transition:opacity var(--t-color) var(--fluid),transform var(--t) var(--fluid);pointer-events:none;display:flex;align-items:center;gap:10px;white-space:nowrap}
 .toast:empty{display:none}
 .toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+/* a message floats over the text it may cover: dense glass, so it reads at once */
+.toast.glass{background:rgba(30,31,36,.9)}
 .toast:not(:has(button)){padding-right:18px}
 .toast button{height:32px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600}
 .toast button.primary{background:#f4f4f2;color:#000}
