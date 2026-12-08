@@ -15,13 +15,13 @@
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
 <meta property="og:image" content="https://blogs.theyashsawarkar.dev/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/assets/logo.svg?v=c972f2017b" type="image/svg+xml">
+<link rel="icon" href="/assets/logo.svg?v=2897bcc18c" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/style.css?v=c972f2017b">
-<script>document.documentElement.classList.add("js");window.VM={"likes": "https://likes.theyashsawarkar.dev", "author": "https://theyashsawarkar.dev/"}</script>
-<script src="/assets/app.js?v=c972f2017b" defer></script>
+<link rel="stylesheet" href="/assets/style.css?v=2897bcc18c">
+<script>document.documentElement.classList.add("js");window.VM={"likes": "https://likes.theyashsawarkar.dev", "author": "https://theyashsawarkar.dev/", "cats": [["linux", "Linux desktop", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16v10H4zM9 20h6M12 16v4\"/><\/svg>"], ["ai", "AI agents", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"3\"/><path d=\"M10 12h4\"/><\/svg>"], ["backend", "Backend", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"2.5\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"2.5\"/><path d=\"M8 7h.01M8 17h.01\"/><\/svg>"], ["mobile", "Mobile", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"3\"/><path d=\"M11 18h2\"/><\/svg>"], ["devlog", "Devlog", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h10l4 4v12H5z\"/><path d=\"M9 12h6M9 16h4\"/><\/svg>"]]}</script>
+<script src="/assets/app.js?v=2897bcc18c" defer></script>
 <meta property="article:published_time" content="2026-12-08">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The sudo password from my phone went to whoever asked. Not any more.", "description": "ekatva v1.0.0-nightly.1: three penetration tests found the root password typed on the phone could reach any program. Now it goes only to the real approval window.", "datePublished": "2026-12-08", "url": "https://blogs.theyashsawarkar.dev/p/the-sudo-password-from-my-phone-went-to-whoever-asked-not/", "wordCount": 1295, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
@@ -29,18 +29,17 @@
 <a class="skip" href="#main">Skip to the content</a>
 <div class="ambient" aria-hidden="true"><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
-<nav class="top glass" id="nav" aria-label="Site">
-  <a class="mark" href="/" title="Blog home"><img src="/assets/logo.svg?v=c972f2017b" width="30" height="30" alt="Vāṅmaya"></a>
-  <a class="brand" href="https://theyashsawarkar.dev/" title="Yash Sawarkar's portfolio">Yash Sawarkar</a>
+<nav class="dock glass" id="nav" aria-label="Site">
+  <a class="mark" href="/" aria-label="Blog home, all posts"><img src="/assets/logo.svg?v=2897bcc18c" width="28" height="28" alt=""></a>
   <span class="sep"></span>
-  <div class="tabs"><a href="/"><span>All</span></a><a href="/c/linux/" class=on aria-current=page><span class=ind></span><span>Linux desktop</span></a><a href="/c/ai/"><span>AI agents</span></a><a href="/c/backend/"><span>Backend</span></a><a href="/c/mobile/"><span>Mobile</span></a><a href="/c/devlog/"><span>Devlog</span></a></div>
+  <div class="tabs"><a href="/c/linux/" class=on aria-current=page><span class=ind></span><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v10H4zM9 20h6M12 16v4"/></svg></span><span class="lb"><span class="t">Linux desktop</span></span></a><a href="/c/ai/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="3"/><path d="M10 12h4"/></svg></span><span class="lb"><span class="t">AI agents</span></span></a><a href="/c/backend/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="2.5"/><rect x="4" y="14" width="16" height="6" rx="2.5"/><path d="M8 7h.01M8 17h.01"/></svg></span><span class="lb"><span class="t">Backend</span></span></a><a href="/c/mobile/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18h2"/></svg></span><span class="lb"><span class="t">Mobile</span></span></a><a href="/c/devlog/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg></span><span class="lb"><span class="t">Devlog</span></span></a></div>
   <span class="sep"></span>
-  <button class="icon-btn" type="button" id="open-search" title="Search (/)" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+  <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </nav>
-<main class="wrap" id="main">
+<main class="wrap" id="main" tabindex="-1">
 <article class="post" data-slug="the-sudo-password-from-my-phone-went-to-whoever-asked-not" data-title="The sudo password from my phone went to whoever asked. Not any more.">
 <header class="art-head">
-  <div class="cats"><a class="chip" href="/c/linux/">Linux desktop</a><span class="chip">ekatva</span></div>
+  <div class="cats"><button class="chip" type="button" data-topic="linux" aria-label="Search posts in Linux desktop">Linux desktop</button><button class="chip" type="button" data-tag="ekatva" aria-label="Search posts tagged ekatva">ekatva</button></div>
   <h1>The sudo password from my phone went to whoever asked. Not any more.</h1>
   <p class="sub">ekatva v1.0.0-nightly.1: three penetration tests found the root password typed on the phone could reach any program. Now it goes only to the real approval window.</p>
   <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-08">8 Dec 2026</time> · 6 min read</span></div>
@@ -97,13 +96,11 @@
 </div>
 </article>
 <section class="next"><div class="sec"><h2>Read next</h2></div><div class="grid three"><a class="card glass lit reveal" href="/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/" data-slug="when-a-panels-first-frame-comes-late-keeping-the-keyboard" data-date="2026-12-08" data-title="When a panel&#x27;s first frame comes late: keeping the keyboard in vyom"><div class="cover art-linux has-img" style="background-image:url(/media/when-a-panels-first-frame-comes-late-keeping-the-keyboard.png);view-transition-name:c-when-a-panels-first-frame-comes-late-keeping-the-keyboard"><span class="tooltag">vyom</span><span class="glyph glass"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v10H4zM9 20h6M12 16v4"/></svg></span></div><div class="body"><span class="cat">Linux desktop</span><h3>When a panel&#x27;s first frame comes late: keeping the keyboard in vyom</h3><p>vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel&#x27;s frame is painted, not when vyom asks for the change.</p><div class="meta"><time datetime="2026-12-08">8 Dec</time><span class="dot"></span><span>6 min</span><span class="likes" data-likes="when-a-panels-first-frame-comes-late-keeping-the-keyboard" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><b></b></span></div></div></a></div></section>
-<div class="progress" id="progress" aria-hidden="true"><b></b></div>
 <div class="fab" id="dock">
   <button class="sp top" type="button" id="to-top" aria-label="Back to the top"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Back to the top</span></span></span></button>
   <button class="sp like" type="button" id="like" aria-pressed="false" data-slug="the-sudo-password-from-my-phone-went-to-whoever-asked-not"><span class="in"><span class="ic">
     <span class="heart" aria-hidden="true"><svg class="line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><svg class="fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg></span>
     <small class="num" hidden><span id="likes-num"></span></small></span><span class="lb" aria-hidden="true"><span class="t label">Like</span></span></span></button>
-  <button class="sp link" type="button" id="copy-link" aria-label="Copy link"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Copy link</span></span></span></button>
   <button class="sp share" type="button" id="share" aria-label="Share"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Share</span></span></span></button>
 </div>
 </main>
@@ -116,10 +113,12 @@
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
 <div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Search posts">
-  <label class="field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search posts and tools" autocomplete="off" spellcheck="false" aria-label="Search posts and tools"><button class="x" type="button" id="q-clear" title="Clear" aria-label="Clear search">✕</button></label>
-  <div class="chips" id="qchips"></div>
-  <div class="results" id="results" role="listbox"></div>
-  <div class="hint"><span>↑ ↓ move</span><span>↵ open</span><span>esc close</span></div>
+  <div class="s-main">
+    <label class="field" id="qfield"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="toks" id="qtoks"></span><input id="q" type="search" placeholder="Search posts · # for tags · in: for topics" autocomplete="off" spellcheck="false" aria-label="Search posts, tags and topics" aria-controls="results"><button class="x" type="button" id="q-clear" aria-label="Clear the search">✕</button></label>
+    <div class="results" id="results" role="listbox" aria-label="Results"></div>
+    <div class="hint" id="qhint"></div>
+  </div>
+  <aside class="s-prev" id="qprev" aria-hidden="true"></aside>
 </div>
 </body>
 </html>

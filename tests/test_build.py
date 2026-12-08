@@ -1,4 +1,5 @@
 """The builder: Markdown, posts, drafts, pages and --check."""
+import json
 import os
 import sys
 import tempfile
@@ -95,6 +96,13 @@ class Site(unittest.TestCase):
             self.assertIn('id="like"', page)
             self.assertIn("स्वाध्यायाभ्यसनं", page)                             # the verse in the footer
             self.assertNotIn("feed.xml\" title=\"RSS", page.split("<nav")[1].split("</nav>")[0])  # no RSS in the nav
+            # the post's tags are buttons that open search: topic, tool, then its own tags (no repeats)
+            self.assertIn('data-topic="ai"', page)
+            for tag in ("Kīrti", "social", "reliability"):
+                self.assertIn(f'data-tag="{tag}"', page)
+            with open(os.path.join(out, "index.json")) as f:
+                post = next(p for p in json.load(f) if p["s"] == "never-post-twice")
+            self.assertEqual(post["g"], ["social", "reliability"])
 
     def test_empty_blog_has_an_empty_state(self):
         with tempfile.TemporaryDirectory() as tmp:

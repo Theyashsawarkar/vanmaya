@@ -4,6 +4,7 @@ summary = "What happens when the browser dies after the Post click, and why \"un
 date = 2026-12-07
 category = "ai"
 tool = "Kīrti"
+tags = ["social", "reliability"]
 +++
 Kīrti posts my work to LinkedIn on its own, at the best slot, through my own browser. That makes one bug worse than every other: posting the same thing twice.
 

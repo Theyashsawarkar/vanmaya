@@ -1,0 +1,44 @@
+# The browser walk (tests/browser.mjs) in every engine on every desktop system, so the blog looks and moves the
+# same everywhere: Chromium (Chrome, Edge, Brave), Firefox (and Zen) and WebKit (Safari: macOS and iPhone).
+name: browsers
+on:
+  push:
+    branches: [main]
+    paths: ["assets/**", "scripts/**", "tests/**", "blog.toml", ".github/workflows/browsers.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: ubuntu-latest, browser: webkit }
+          - { os: macos-latest, browser: webkit }
+          - { os: macos-latest, browser: chromium }
+          - { os: windows-latest, browser: chromium }
+          - { os: windows-latest, browser: firefox }
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Install the browser
+        shell: bash
+        run: |
+          npm i --silent --prefix "$RUNNER_TEMP/pw" playwright-core@1.65.2
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps ${{ matrix.browser }}
+      - name: Walk the site
+        shell: bash
+        env:
+          PW_DIR: ${{ runner.temp }}/pw
+          BROWSER: ${{ matrix.browser }}
+          PY: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        run: scripts/test-browser.sh

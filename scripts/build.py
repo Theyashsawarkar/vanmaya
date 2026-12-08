@@ -254,6 +254,7 @@ def parse_post(path, cats):
     return {
         "slug": slug, "title": str(meta["title"]), "summary": str(meta["summary"]), "date": date,
         "category": meta["category"], "tool": str(meta.get("tool", "")), "draft": bool(meta.get("draft", False)),
+        "tags": [str(t).strip() for t in meta.get("tags", []) if str(t).strip()],
         "cover": str(meta.get("cover", "")), "body": body, "heads": heads,
         "minutes": max(1, math.ceil(words / 230)), "words": words,
     }
@@ -324,19 +325,20 @@ class Site:
                 f'<h3>{esc(p["title"])}</h3><p>{esc(p["summary"])}</p>{self.meta_row(p)}</div></a>')
 
     def nav(self, current):
-        tabs = [("home", "/", "All")] + [(k, f"/c/{k}/", c["title"].replace(" & infra", "")) for k, c in self.cats.items()]
+        # the portfolio's pattern: a glass dock at the bottom; each topic is an icon whose name opens beside it
+        # (the page you're on stays open, in the near-white pill); no browser tooltips, the names say it
         links = "".join(
-            f'<a href="{href}"{" class=on aria-current=page" if key == current else ""}>'
-            f'{"<span class=ind></span>" if key == current else ""}<span>{esc(label)}</span></a>'
-            for key, href, label in tabs)
-        a = self.cfg
-        return f'''<nav class="top glass" id="nav" aria-label="Site">
-  <a class="mark" href="/" title="Blog home"><img src="/assets/logo.svg?v={self.v}" width="30" height="30" alt="Vāṅmaya"></a>
-  <a class="brand" href="{esc(a["author_url"])}" title="{esc(a["author"])}'s portfolio">{esc(a["author"])}</a>
+            f'<a href="/c/{k}/"{" class=on aria-current=page" if k == current else ""}>'
+            f'{"<span class=ind></span>" if k == current else ""}<span class="ic">{icon(k, 18)}</span>'
+            f'<span class="lb"><span class="t">{esc(c["title"].replace(" & infra", ""))}</span></span></a>'
+            for k, c in self.cats.items())
+        home = ' class="mark on" aria-current="page"' if current == "home" else ' class="mark"'
+        return f'''<nav class="dock glass" id="nav" aria-label="Site">
+  <a{home} href="/" aria-label="Blog home, all posts"><img src="/assets/logo.svg?v={self.v}" width="28" height="28" alt=""></a>
   <span class="sep"></span>
   <div class="tabs">{links}</div>
   <span class="sep"></span>
-  <button class="icon-btn" type="button" id="open-search" title="Search (/)" aria-label="Search">{SEARCH}</button>
+  <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)">{SEARCH}</button>
 </nav>'''
 
     def footer(self):
@@ -360,7 +362,8 @@ class Site:
         full = title if title == a["title"] else f"{title} · {a['author']}"
         url = self.base + path
         likes = os.environ.get("VANMAYA_LIKES_API", a.get("likes_api", ""))   # tests: "" (no real Worker)
-        cfg = json.dumps({"likes": likes, "author": a["author_url"]})
+        cats = [[k, c["title"].replace(" & infra", ""), icon(k, 16)] for k, c in self.cats.items()]   # every topic, for search
+        cfg = json.dumps({"likes": likes, "author": a["author_url"], "cats": cats}, ensure_ascii=False).replace("</", "<\\/")
         return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -391,17 +394,19 @@ class Site:
 <div class="ambient" aria-hidden="true"><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
 {self.nav(current)}
-<main class="wrap" id="main">
+<main class="wrap" id="main" tabindex="-1">
 {body}
 </main>
 {self.footer()}
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim"></div>
 <div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Search posts">
-  <label class="field">{SEARCH}<input id="q" type="search" placeholder="Search posts and tools" autocomplete="off" spellcheck="false" aria-label="Search posts and tools"><button class="x" type="button" id="q-clear" title="Clear" aria-label="Clear search">✕</button></label>
-  <div class="chips" id="qchips"></div>
-  <div class="results" id="results" role="listbox"></div>
-  <div class="hint"><span>↑ ↓ move</span><span>↵ open</span><span>esc close</span></div>
+  <div class="s-main">
+    <label class="field" id="qfield">{SEARCH}<span class="toks" id="qtoks"></span><input id="q" type="search" placeholder="Search posts · # for tags · in: for topics" autocomplete="off" spellcheck="false" aria-label="Search posts, tags and topics" aria-controls="results"><button class="x" type="button" id="q-clear" aria-label="Clear the search">✕</button></label>
+    <div class="results" id="results" role="listbox" aria-label="Results"></div>
+    <div class="hint" id="qhint"></div>
+  </div>
+  <aside class="s-prev" id="qprev" aria-hidden="true"></aside>
 </div>
 </body>
 </html>
@@ -421,8 +426,7 @@ class Site:
     <p>{esc(a["description"])}</p>
     <div class="stats"><div class="stat glass"><b>{len(ps)}</b><span>{"post" if len(ps) == 1 else "posts"}</span></div><div class="stat glass"><b>{len({p["category"] for p in ps}) or len(self.cats)}</b><span>topics</span></div><div class="stat glass" id="stat-likes" hidden><b></b><span>likes</span></div></div>
   </div>
-</section>
-<div class="resume" id="resume" hidden></div>'''
+</section>'''
         if not ps:
             body = hero + '''<div class="empty glass reveal on"><h2>The first posts land this week</h2>
 <p>Things I built and what broke: my own desktop, tools and agents. Follow along with <a href="/feed.xml">RSS</a>.</p></div>'''
@@ -465,10 +469,19 @@ class Site:
         nxt = others[:3]
         more = (f'<section class="next"><div class="sec"><h2>Read next</h2></div><div class="grid three">'
                 f'{"".join(self.card(q) for q in nxt)}</div></section>') if nxt else ""
-        tool = f'<span class="chip">{esc(p["tool"])}</span>' if p["tool"] else ""
+        # the post's tags: its topic, its tool and any tags it declares; each opens search filtered by it
+        tags = [p["tool"], *p["tags"]] if p["tool"] else list(p["tags"])
+        seen, chips = set(), []
+        for t in tags:
+            if t.lower() in seen:
+                continue
+            seen.add(t.lower())
+            chips.append(f'<button class="chip" type="button" data-tag="{esc(t)}" aria-label="Search posts tagged {esc(t)}">{esc(t)}</button>')
+        topic = (f'<button class="chip" type="button" data-topic="{p["category"]}" aria-label="Search posts in {esc(cat["title"])}">'
+                 f'{esc(cat["title"])}</button>')
         body = f'''<article class="post" data-slug="{p["slug"]}" data-title="{esc(p["title"])}">
 <header class="art-head">
-  <div class="cats"><a class="chip" href="/c/{p["category"]}/">{esc(cat["title"])}</a>{tool}</div>
+  <div class="cats">{topic}{"".join(chips)}</div>
   <h1>{esc(p["title"])}</h1>
   <p class="sub">{esc(p["summary"])}</p>
   <div class="byline glass"><a class="av" href="{esc(a["author_url"])}" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a> · <time datetime="{p["date"]}">{fmt_date(p["date"], year=True)}</time> · {p["minutes"]} min read</span></div>
@@ -481,13 +494,11 @@ class Site:
 </div>
 </article>
 {more}
-<div class="progress" id="progress" aria-hidden="true"><b></b></div>
 <div class="fab" id="dock">
   <button class="sp top" type="button" id="to-top" aria-label="Back to the top"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Back to the top</span></span></span></button>
   <button class="sp like" type="button" id="like" aria-pressed="false" data-slug="{p["slug"]}"><span class="in"><span class="ic">
     <span class="heart" aria-hidden="true"><svg class="line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><svg class="fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg></span>
     <small class="num" hidden><span id="likes-num"></span></small></span><span class="lb" aria-hidden="true"><span class="t label">Like</span></span></span></button>
-  <button class="sp link" type="button" id="copy-link" aria-label="Copy link"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Copy link</span></span></span></button>
   <button class="sp share" type="button" id="share" aria-label="Share"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Share</span></span></span></button>
 </div>'''
         ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": p["summary"],
@@ -506,7 +517,7 @@ class Site:
 
     def index_json(self):
         return json.dumps([{"s": p["slug"], "t": p["title"], "d": p["summary"], "c": p["category"],
-                            "ct": self.cats[p["category"]]["title"], "o": p["tool"], "date": str(p["date"]),
+                            "ct": self.cats[p["category"]]["title"], "o": p["tool"], "g": p["tags"], "date": str(p["date"]),
                             "m": p["minutes"], **({"i": f"{self.base}/media/{p['cover']}"} if p["cover"] else {})}
                            for p in self.posts], ensure_ascii=False, separators=(",", ":"))
 
