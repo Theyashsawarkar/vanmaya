@@ -109,7 +109,7 @@
     likeBtn.setAttribute("aria-pressed", String(on));
     const n = counts[s];
     $(".num", likeBtn).hidden = n === undefined;
-    $(".label", likeBtn).textContent = on ? "Liked" : "Like";
+    $(".label", likeBtn).textContent = (on ? "Liked" : "Like") + (n !== undefined ? ` · ${n.toLocaleString()}` : "");   // the count, readable while the pill is open
     if (n !== undefined) $("#likes-num").textContent = n.toLocaleString();
     likeBtn.setAttribute("aria-label", on ? "Unlike this post" : "Like this post");
   }
@@ -155,45 +155,49 @@
     paintLikeButton();
   }
 
-  // the gliding lens: tinted glass that travels to the button you point at, in its colour, and fits its name as it opens.
-  // A critically damped spring moves it (it starts from rest, glides, settles without overshoot, and bends toward a new
-  // target instead of restarting), and it stretches a little along its path, like a drop.
-  const fab = $("#dock"), lens = fab && $(".lens", fab);
-  if (lens && matchMedia("(hover:hover) and (pointer:fine)").matches && !reduce) {
+  // The gliding lens, used by every group of buttons on the site (the post's buttons, the nav): tinted glass that travels
+  // to the item you point at, in its colour, and fits it (and its name, as it opens). A critically damped spring moves
+  // it in small fixed steps, so it glides the same at any frame rate and bends toward a new item instead of restarting;
+  // it stretches a little along its path, like a drop.
+  function glide(host, items, { pill = (el) => el, colour = () => "#f4f4f2", skip = () => false } = {}) {
+    if (!host || !items.length || reduce || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+    const lens = document.createElement("span"); lens.className = "glide-lens"; lens.setAttribute("aria-hidden", "true"); host.append(lens);
     const W = 2 * Math.PI;   // settles in about a second
-    let cur = null, raf = 0, last = 0, y = 0, vy = 0, w = 52, vw = 0, live = false, idle = 0;
-    const colour = (sp) => getComputedStyle(sp).getPropertyValue("--b").trim() || "#f4f4f2";
+    const at = (el) => { const h = host.getBoundingClientRect(), r = pill(el).getBoundingClientRect();
+      return { x: r.left - h.left - host.clientLeft, y: r.top - h.top - host.clientTop, w: r.width, h: r.height }; };
+    let cur = null, raf = 0, last = 0, idle = 0, live = false, p = null, v = { x: 0, y: 0, w: 0, h: 0 };
     const step = (now) => {
       let dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
-      if (cur) {   // small fixed steps: the same glide at any frame rate, even when frames are slow
-        const ty = cur.offsetTop, tw = $(".in", cur).offsetWidth;
-        while (dt > 0) {
-          const h = Math.min(1 / 120, dt); dt -= h;
-          vy += (W * W * (ty - y) - 2 * W * vy) * h; y += vy * h;
-          vw += (W * W * (tw - w) - 2 * W * vw) * h; w += vw * h;
-        }
+      if (cur) {
+        const g = at(cur);
+        while (dt > 0) { const s = Math.min(1 / 120, dt); dt -= s;
+          for (const k of ["x", "y", "w", "h"]) { v[k] += (W * W * (g[k] - p[k]) - 2 * W * v[k]) * s; p[k] += v[k] * s; } }
       }
-      const s = Math.min(22, Math.abs(vy) * 0.045);   // the stretch along the path
-      lens.style.transform = `translateY(${(y - s / 2).toFixed(2)}px)`;
-      lens.style.width = w.toFixed(2) + "px"; lens.style.height = (52 + s).toFixed(2) + "px";
-      const still = !cur || (Math.abs(vy) < 0.5 && Math.abs(vw) < 0.5 && Math.abs(cur.offsetTop - y) < 0.3);
+      const sx = Math.min(22, Math.abs(v.x) * 0.045), sy = Math.min(22, Math.abs(v.y) * 0.045);   // the stretch along the path
+      lens.style.transform = `translate(${(p.x - sx / 2).toFixed(2)}px,${(p.y - sy / 2).toFixed(2)}px)`;
+      lens.style.width = (p.w + sx).toFixed(2) + "px"; lens.style.height = (p.h + sy).toFixed(2) + "px";
+      const still = !cur || Object.values(v).every((x) => Math.abs(x) < 0.5);
       raf = live || !still ? requestAnimationFrame(step) : 0;
     };
-    $$(".sp", fab).forEach((sp) => sp.addEventListener("pointerenter", () => {
-      if (sp.matches(".top:not(.show)")) return;
+    items.forEach((el) => el.addEventListener("pointerenter", () => {
+      if (skip(el)) return;
       clearTimeout(idle);
-      if (!cur) {   // arrive where the pointer is, in its colour, without gliding in from elsewhere
-        y = sp.offsetTop; w = $(".in", sp).offsetWidth; vy = vw = 0;
-        lens.style.transition = "none"; lens.style.setProperty("--lc", colour(sp)); void lens.offsetWidth; lens.style.transition = "";
+      if (!cur) {   // appear on the item, in its colour, without gliding in from somewhere else
+        p = at(el); v = { x: 0, y: 0, w: 0, h: 0 };
+        lens.style.transition = "none"; lens.style.setProperty("--lc", colour(el)); void lens.offsetWidth; lens.style.transition = "";
       }
-      cur = sp; live = true; fab.classList.add("lit"); lens.style.setProperty("--lc", colour(sp));
+      cur = el; live = true; host.classList.add("gliding"); lens.style.setProperty("--lc", colour(el));
       if (!raf) { last = 0; raf = requestAnimationFrame(step); }
     }));
-    fab.addEventListener("pointerleave", () => {
-      fab.classList.remove("lit");
-      idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while the name closes and the lens fades
+    host.addEventListener("pointerleave", () => {
+      host.classList.remove("gliding");
+      idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while a name closes and the lens fades
     });
   }
+  const fab = $("#dock");
+  if (fab) glide(fab, $$(".sp", fab), { pill: (sp) => $(".in", sp), colour: (sp) => getComputedStyle(sp).getPropertyValue("--b").trim() || "#f4f4f2", skip: (sp) => sp.matches(".top:not(.show)") });
+  const navEl = $("nav.top");
+  if (navEl) glide(navEl, $$(".tabs a, .icon-btn", navEl));
   loadCounts();
 
   /* ── sort (lists hold every post, so sorting happens here) ── */

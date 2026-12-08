@@ -87,7 +87,7 @@ await page.waitForTimeout(400);
 // like, without the likes API: kept in this browser
 await page.click("#like");
 ok((await page.getAttribute("#like", "aria-pressed")) === "true", "Like turns on");
-ok((await page.textContent("#like .label")) === "Liked", "the like button says Liked");
+ok(/^Liked/.test(await page.textContent("#like .label")), "the like button says Liked");
 await page.keyboard.press("l");
 ok((await page.getAttribute("#like", "aria-pressed")) === "false", "l turns it off");
 
@@ -136,16 +136,26 @@ for (const [url, sel] of [[B + "/p/never-post-twice/", "#share"], [B + "/p/never
   await page.waitForTimeout(1400);
   ok(await page.$eval(sel + " .t", (t) => t.clientWidth > 25 && t.scrollWidth <= t.clientWidth + 1), "the post's " + sel + " shows its whole name");
 }
-// the lens glides to the button you point at, fits its pill exactly, takes its colour; the icon leads, the name opens on its right
+// the lens glides to the button you point at, fits its pill exactly, takes its colour; the icon stays right, the name opens to its left
 await page.hover("#share");
-await page.waitForFunction(() => { const l = document.querySelector("#dock .lens"), i = document.querySelector("#share .in");
+await page.waitForFunction(() => { const l = document.querySelector("#dock .glide-lens"), i = document.querySelector("#share .in");
   return Math.abs(l.getBoundingClientRect().width - i.offsetWidth) < 1 && Math.abs(l.getBoundingClientRect().top - i.getBoundingClientRect().top) < 1; }, null, { timeout: 4000 }).catch(() => {});
-const fit = await page.evaluate(() => { const l = document.querySelector("#dock .lens").getBoundingClientRect(), i = document.querySelector("#share .in").getBoundingClientRect(),
+const fit = await page.evaluate(() => { const l = document.querySelector("#dock .glide-lens").getBoundingClientRect(), i = document.querySelector("#share .in").getBoundingClientRect(),
   ic = document.querySelector("#share .ic").getBoundingClientRect(), t = document.querySelector("#share .t").getBoundingClientRect();
-  return { dw: Math.round(Math.abs(l.width - i.width)), dy: Math.round(Math.abs(l.top - i.top)), lc: getComputedStyle(document.querySelector("#dock .lens")).getPropertyValue("--lc"), iconLeft: ic.right <= t.left + 1 }; });
+  return { dw: Math.round(Math.abs(l.width - i.width)), dy: Math.round(Math.abs(l.top - i.top)), lc: getComputedStyle(document.querySelector("#dock .glide-lens")).getPropertyValue("--lc"), iconRight: ic.left >= t.right - 1, square: [...document.querySelectorAll("#dock, nav.top")].some((e) => getComputedStyle(e, "::after").content !== "none" && getComputedStyle(e, "::after").borderRadius === "0px") }; });
 ok(fit.dw <= 1 && fit.dy <= 1, "the lens fits the button it's on " + JSON.stringify(fit));
 ok(/147, 196, 255|93c4ff/i.test(fit.lc) || /oklch/.test(fit.lc), "the lens takes the button's colour " + fit.lc);
-ok(fit.iconLeft, "the icon leads and the name opens on its right");
+ok(fit.iconRight, "the icon stays on the right and the name opens to its left");
+ok(!fit.square, "no square rim is drawn around the buttons");
+// the nav has the same lens: it glides to the tab you point at and fits it
+await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" })); await page.waitForTimeout(600);
+const tab = (await page.$$("nav.top .tabs a")).at(-1); await tab.hover();
+await page.waitForFunction(() => { const l = document.querySelector("nav.top .glide-lens"), a = [...document.querySelectorAll("nav.top .tabs a")].at(-1);
+  return l && Math.abs(l.getBoundingClientRect().left - a.getBoundingClientRect().left) < 1 && Math.abs(l.getBoundingClientRect().width - a.getBoundingClientRect().width) < 1; }, null, { timeout: 4000 }).catch(() => {});
+const navFit = await page.evaluate(() => { const l = document.querySelector("nav.top .glide-lens")?.getBoundingClientRect(), a = [...document.querySelectorAll("nav.top .tabs a")].at(-1).getBoundingClientRect();
+  return l ? { dx: Math.round(Math.abs(l.left - a.left)), dw: Math.round(Math.abs(l.width - a.width)), dy: Math.round(Math.abs(l.top - a.top)) } : null; });
+ok(navFit && navFit.dx <= 1 && navFit.dw <= 1 && navFit.dy <= 1, "the nav's lens fits the tab you point at " + JSON.stringify(navFit));
+await page.mouse.move(5, 500);
 const curves = await page.evaluate(() => [...new Set([...document.querySelectorAll("a,button,.sp .in,.lb,.fl,.card,.menu,.sheet,.toast")]
   .flatMap((el) => getComputedStyle(el).transitionTimingFunction.match(/cubic-bezier\([^)]+\)/g) || []))]);
 ok(curves.length === 1, "one easing curve for every transition " + JSON.stringify(curves));
