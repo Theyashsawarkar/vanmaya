@@ -136,6 +136,16 @@ for (const [url, sel] of [[B + "/p/never-post-twice/", "#share"], [B + "/p/never
   await page.waitForTimeout(1400);
   ok(await page.$eval(sel + " .t", (t) => t.clientWidth > 25 && t.scrollWidth <= t.clientWidth + 1), "the post's " + sel + " shows its whole name");
 }
+// the lens glides to the button you point at, fits its pill exactly, takes its colour; the icon leads, the name opens on its right
+await page.hover("#share");
+await page.waitForFunction(() => { const l = document.querySelector("#dock .lens"), i = document.querySelector("#share .in");
+  return Math.abs(l.getBoundingClientRect().width - i.offsetWidth) < 1 && Math.abs(l.getBoundingClientRect().top - i.getBoundingClientRect().top) < 1; }, null, { timeout: 4000 }).catch(() => {});
+const fit = await page.evaluate(() => { const l = document.querySelector("#dock .lens").getBoundingClientRect(), i = document.querySelector("#share .in").getBoundingClientRect(),
+  ic = document.querySelector("#share .ic").getBoundingClientRect(), t = document.querySelector("#share .t").getBoundingClientRect();
+  return { dw: Math.round(Math.abs(l.width - i.width)), dy: Math.round(Math.abs(l.top - i.top)), lc: getComputedStyle(document.querySelector("#dock .lens")).getPropertyValue("--lc"), iconLeft: ic.right <= t.left + 1 }; });
+ok(fit.dw <= 1 && fit.dy <= 1, "the lens fits the button it's on " + JSON.stringify(fit));
+ok(/147, 196, 255|93c4ff/i.test(fit.lc) || /oklch/.test(fit.lc), "the lens takes the button's colour " + fit.lc);
+ok(fit.iconLeft, "the icon leads and the name opens on its right");
 const curves = await page.evaluate(() => [...new Set([...document.querySelectorAll("a,button,.sp .in,.lb,.fl,.card,.menu,.sheet,.toast")]
   .flatMap((el) => getComputedStyle(el).transitionTimingFunction.match(/cubic-bezier\([^)]+\)/g) || []))]);
 ok(curves.length === 1, "one easing curve for every transition " + JSON.stringify(curves));

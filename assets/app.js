@@ -155,24 +155,43 @@
     paintLikeButton();
   }
 
-  // the gliding lens: one near-white glass travels to the button you point at and fits its name as it opens
+  // the gliding lens: tinted glass that travels to the button you point at, in its colour, and fits its name as it opens.
+  // A critically damped spring moves it (it starts from rest, glides, settles without overshoot, and bends toward a new
+  // target instead of restarting), and it stretches a little along its path, like a drop.
   const fab = $("#dock"), lens = fab && $(".lens", fab);
-  if (lens && matchMedia("(hover:hover) and (pointer:fine)").matches) {
-    let cur = null, raf = 0, idle = 0;
-    const follow = () => {
-      if (cur) { lens.style.top = cur.offsetTop + "px"; lens.style.width = $(".in", cur).offsetWidth + "px"; }
-      raf = requestAnimationFrame(follow);
+  if (lens && matchMedia("(hover:hover) and (pointer:fine)").matches && !reduce) {
+    const W = 2 * Math.PI;   // settles in about a second
+    let cur = null, raf = 0, last = 0, y = 0, vy = 0, w = 52, vw = 0, live = false, idle = 0;
+    const colour = (sp) => getComputedStyle(sp).getPropertyValue("--b").trim() || "#f4f4f2";
+    const step = (now) => {
+      let dt = Math.min(0.25, (now - (last || now)) / 1000); last = now;
+      if (cur) {   // small fixed steps: the same glide at any frame rate, even when frames are slow
+        const ty = cur.offsetTop, tw = $(".in", cur).offsetWidth;
+        while (dt > 0) {
+          const h = Math.min(1 / 120, dt); dt -= h;
+          vy += (W * W * (ty - y) - 2 * W * vy) * h; y += vy * h;
+          vw += (W * W * (tw - w) - 2 * W * vw) * h; w += vw * h;
+        }
+      }
+      const s = Math.min(22, Math.abs(vy) * 0.045);   // the stretch along the path
+      lens.style.transform = `translateY(${(y - s / 2).toFixed(2)}px)`;
+      lens.style.width = w.toFixed(2) + "px"; lens.style.height = (52 + s).toFixed(2) + "px";
+      const still = !cur || (Math.abs(vy) < 0.5 && Math.abs(vw) < 0.5 && Math.abs(cur.offsetTop - y) < 0.3);
+      raf = live || !still ? requestAnimationFrame(step) : 0;
     };
     $$(".sp", fab).forEach((sp) => sp.addEventListener("pointerenter", () => {
       if (sp.matches(".top:not(.show)")) return;
       clearTimeout(idle);
-      if (!cur) { lens.style.transition = "none"; lens.style.top = sp.offsetTop + "px"; void lens.offsetWidth; lens.style.transition = ""; }
-      cur = sp; fab.classList.add("lit");
-      if (!raf) follow();
+      if (!cur) {   // arrive where the pointer is, in its colour, without gliding in from elsewhere
+        y = sp.offsetTop; w = $(".in", sp).offsetWidth; vy = vw = 0;
+        lens.style.transition = "none"; lens.style.setProperty("--lc", colour(sp)); void lens.offsetWidth; lens.style.transition = "";
+      }
+      cur = sp; live = true; fab.classList.add("lit"); lens.style.setProperty("--lc", colour(sp));
+      if (!raf) { last = 0; raf = requestAnimationFrame(step); }
     }));
     fab.addEventListener("pointerleave", () => {
       fab.classList.remove("lit");
-      idle = setTimeout(() => { cancelAnimationFrame(raf); raf = 0; cur = null; }, 1000);   // keep fitting while the name closes
+      idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while the name closes and the lens fades
     });
   }
   loadCounts();

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The lens is tinted glass in the colour of the button under it (back to the top white, like red, copy link peach, share blue), blending from one colour to the next. A critically damped spring moves it in small fixed steps, so it glides the same at any frame rate, bends toward a new button instead of restarting, and stretches a little along its path like a drop. The icon now leads on the left and the name (Like, Liked, Share…) opens on its right as the pill grows. The browser test checks the lens fits the button, takes its colour, and that the icon leads.
 - The post's buttons share one gliding lens: a near-white glass that travels to the button you point at and fits its name as it opens, while the others step back. Back to the top is a solid near-white sphere with a dark arrow. Liking blooms red ink out from where you clicked and settles into a tint (no burst). The browser test waits for the Resume scroll to settle before checking the top of the page (it was flaky).
 - Fix: the post's buttons showed no name on hover (the name had only the sphere's 52 px to grow into). The browser test now hovers Share and Copy link on a post.
 - Motion is slow in and slow out, the same on both sides (`--fluid` is now cubic-bezier(.65,0,.35,1), `--t` 1 s, colours .8 s). A button's name now opens to exactly its own width (a grid that grows from 0fr to 1fr, not a guessed max-width), so the whole curve can be seen instead of ending early with a jump. The browser test checks the curve is symmetric, takes about a second and is the only one in use.
