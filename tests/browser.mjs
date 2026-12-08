@@ -125,6 +125,15 @@ ok(bez && Math.abs(bez[0] + bez[2] - 1) < .01 && Math.abs(bez[1] + bez[3] - 1) <
   "the name eases in and out, the same on both sides " + JSON.stringify(grow));
 await page.waitForTimeout(1300);
 ok(await page.$eval(".fl.gh .t", (t) => t.clientWidth > 30 && t.scrollWidth <= t.clientWidth + 1), "the footer name opens to its whole width");
+for (const [url, sel] of [[B + "/p/never-post-twice/", "#share"], [B + "/p/never-post-twice/", "#copy-link"]]) {
+  await page.goto(url);
+  await page.mouse.move(5, 5);
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.waitForTimeout(1500);
+  await page.hover(sel);
+  await page.waitForTimeout(1400);
+  ok(await page.$eval(sel + " .t", (t) => t.clientWidth > 25 && t.scrollWidth <= t.clientWidth + 1), "the post's " + sel + " shows its whole name");
+}
 const curves = await page.evaluate(() => [...new Set([...document.querySelectorAll("a,button,.sp .in,.lb,.fl,.card,.menu,.sheet,.toast")]
   .flatMap((el) => getComputedStyle(el).transitionTimingFunction.match(/cubic-bezier\([^)]+\)/g) || []))]);
 ok(curves.length === 1, "one easing curve for every transition " + JSON.stringify(curves));

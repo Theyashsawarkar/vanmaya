@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: the post's buttons showed no name on hover (the name had only the sphere's 52 px to grow into). The browser test now hovers Share and Copy link on a post.
 - Motion is slow in and slow out, the same on both sides (`--fluid` is now cubic-bezier(.65,0,.35,1), `--t` 1 s, colours .8 s). A button's name now opens to exactly its own width (a grid that grows from 0fr to 1fr, not a guessed max-width), so the whole curve can be seen instead of ending early with a jump. The browser test checks the curve is symmetric, takes about a second and is the only one in use.
 - The footer is a sign-off: "— Yash" in the serif, a line about the blog (`signature`, `signoff` in blog.toml), the verse as an epigraph, then RSS, GitHub, LinkedIn and X as the same glass spheres as the post's buttons (their name slides out to the right, pushing the others along).
 - One motion for the whole site: a gentle ease in and out (`--fluid`) at a calm pace (`--t` .85 s, colours .6 s) on every hover, sheet, card and button; names open after a short rest (.12 s), the like beats without a bounce, page cross-fades are slower, and a card's tilt trails the pointer.
