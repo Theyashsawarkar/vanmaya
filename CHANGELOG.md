@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A post's own image (Kīrti's 16:9 cover) is shown whole: no cropping on the home page, the cards, the topic pages or the post, and no tag, icon or shade drawn over it. Posts without an image keep the drawn covers.
+
 ## 0.1.0 (2026-12-07)
 
 - The blog: home with the big headline, a featured post and a bento grid; a page per topic; each post with its contents, reading progress and a like dock; 404, RSS, sitemap and link previews.
