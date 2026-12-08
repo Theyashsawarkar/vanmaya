@@ -345,7 +345,7 @@ class Site:
         year = max((p["date"].year for p in self.posts), default=a.get("since", 2026))
         links = "".join(
             f'<a class="fl {cls}" href="{esc(url)}"{rel} aria-label="{name}"><span class="ic">{FOOT_ICONS[cls]}</span>'
-            f'<span class="lb" aria-hidden="true">{name}</span></a>'
+            f'<span class="lb" aria-hidden="true"><span class="t">{name}</span></span></a>'
             for cls, name, url, rel in (("rss", "RSS", "/feed.xml", ""), ("gh", "GitHub", a["github"], ' rel="me noopener"'),
                                         ("li", "LinkedIn", a["linkedin"], ' rel="me noopener"'), ("x", "X", a["x"], ' rel="me noopener"')))
         return f'''<footer class="signoff">
@@ -483,13 +483,13 @@ class Site:
 {more}
 <div class="progress" id="progress" aria-hidden="true"><b></b></div>
 <div class="fab" id="dock">
-  <button class="sp top" type="button" id="to-top" aria-label="Back to the top"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="lb" aria-hidden="true">Back to the top</span></span></button>
+  <button class="sp top" type="button" id="to-top" aria-label="Back to the top"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Back to the top</span></span></span></button>
   <button class="sp like" type="button" id="like" aria-pressed="false" data-slug="{p["slug"]}"><span class="in"><span class="ic">
     <span class="burst" aria-hidden="true">{"".join(f'<i style="--a:{i * 36}deg"></i>' for i in range(10))}</span>
     <span class="heart" aria-hidden="true"><svg class="line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><svg class="fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg></span>
-    <small class="num" hidden><span id="likes-num"></span></small></span><span class="lb label" aria-hidden="true">Like</span></span></button>
-  <button class="sp link" type="button" id="copy-link" aria-label="Copy link"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="lb" aria-hidden="true">Copy link</span></span></button>
-  <button class="sp share" type="button" id="share" aria-label="Share"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span class="lb" aria-hidden="true">Share</span></span></button>
+    <small class="num" hidden><span id="likes-num"></span></small></span><span class="lb" aria-hidden="true"><span class="t label">Like</span></span></span></button>
+  <button class="sp link" type="button" id="copy-link" aria-label="Copy link"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Copy link</span></span></span></button>
+  <button class="sp share" type="button" id="share" aria-label="Share"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Share</span></span></span></button>
 </div>'''
         ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": p["summary"],
               "datePublished": str(p["date"]), "url": f"{self.base}/p/{p['slug']}/", "wordCount": p["words"],

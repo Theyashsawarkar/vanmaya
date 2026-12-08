@@ -111,6 +111,24 @@ const titles = await page.$$eval("#list .card", (cs) => cs.map((c) => c.dataset.
 ok(JSON.stringify(titles) === JSON.stringify([...titles].sort((a, b) => a.localeCompare(b))), "sort A–Z");
 ok(!(await page.$(".menu button[data-k=liked]")), "no Most liked without the likes API");
 
+// every button's name opens slow in, slow out (a symmetric curve, about a second) to its whole width
+await page.goto(B + "/");
+await page.mouse.move(5, 5);
+const gh = page.locator(".fl.gh");
+await gh.scrollIntoViewIfNeeded();
+await page.waitForTimeout(1200);
+await gh.hover();
+const anim = await page.$eval(".fl.gh .lb", (el) => el.getAnimations().map((x) => ({ p: x.transitionProperty, e: x.effect.getComputedTiming().easing, d: x.effect.getComputedTiming().duration })));
+const grow = anim.find((x) => x.p === "grid-template-columns");
+const bez = grow && (grow.e.match(/cubic-bezier\(([^)]+)\)/) || [])[1]?.split(",").map(Number);
+ok(bez && Math.abs(bez[0] + bez[2] - 1) < .01 && Math.abs(bez[1] + bez[3] - 1) < .01 && bez[0] > .4 && grow.d >= 900,
+  "the name eases in and out, the same on both sides " + JSON.stringify(grow));
+await page.waitForTimeout(1300);
+ok(await page.$eval(".fl.gh .t", (t) => t.clientWidth > 30 && t.scrollWidth <= t.clientWidth + 1), "the footer name opens to its whole width");
+const curves = await page.evaluate(() => [...new Set([...document.querySelectorAll("a,button,.sp .in,.lb,.fl,.card,.menu,.sheet,.toast")]
+  .flatMap((el) => getComputedStyle(el).transitionTimingFunction.match(/cubic-bezier\([^)]+\)/g) || []))]);
+ok(curves.length === 1, "one easing curve for every transition " + JSON.stringify(curves));
+
 ok(errors.length === 0, "no JavaScript errors " + JSON.stringify(errors));
 // drafts are never published
 ok((await page.goto(B + "/p/draft-one/")).status() === 404, "drafts aren't published");

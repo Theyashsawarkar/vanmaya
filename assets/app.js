@@ -123,14 +123,14 @@
     if (had !== undefined) counts[s] = Math.max(0, had + (on ? 1 : -1));
     const num = $("#likes-num");
     if (num && !reduce && had !== undefined) {
-      num.style.transition = "transform .35s cubic-bezier(.45,0,.2,1)";
+      num.style.transition = "transform .5s cubic-bezier(.65,0,.35,1)";
       num.style.transform = `translateY(${on ? "-" : ""}100%)`;
       setTimeout(() => {
         paintLikeButton();
         num.style.transition = "none";
         num.style.transform = `translateY(${on ? "" : "-"}100%)`;
         requestAnimationFrame(() => requestAnimationFrame(() => { num.style.transition = ""; num.style.transform = ""; }));
-      }, 350);
+      }, 500);
     } else paintLikeButton();
     likeBtn.classList.remove("pop");
     if (on && !reduce) { void likeBtn.offsetWidth; likeBtn.classList.add("pop"); }
