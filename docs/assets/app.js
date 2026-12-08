@@ -168,9 +168,22 @@
   // to the item you point at, in its colour, and fits it (and its name, as it opens). A critically damped spring moves
   // it in small fixed steps, so it glides the same at any frame rate and bends toward a new item instead of restarting;
   // it stretches a little along its path, like a drop.
-  function glide(host, items, { pill = (el) => el, colour = () => "#f4f4f2", skip = () => false } = {}) {
+  function glide(host, items, { pill = (el) => el, colour = () => "#f4f4f2", skip = () => false, name = null } = {}) {
     if (!host || !items.length || reduce || !finePointer) return;
     const lens = document.createElement("span"); lens.className = "glide-lens"; lens.setAttribute("aria-hidden", "true"); host.append(lens);
+    // the name of what you point at, in a glass tag above the host that follows the lens (nothing grows, nothing shifts)
+    const tag = name ? Object.assign(document.createElement("span"), { className: "dock-tag", innerHTML: '<span class="tx"></span>' }) : null;
+    if (tag) { tag.setAttribute("aria-hidden", "true"); host.append(tag); }
+    let tagText = "", swapT = 0;
+    const showTag = (el) => {
+      if (!tag) return;
+      const t = name(el);
+      if (!t) { tag.classList.remove("on"); return; }
+      if (!tag.classList.contains("on") || !tagText) { tag.firstChild.textContent = tagText = t; tag.classList.add("on"); return; }
+      if (t === tagText) return;
+      tagText = t; clearTimeout(swapT); tag.classList.add("swap");
+      swapT = setTimeout(() => { tag.firstChild.textContent = tagText; tag.classList.remove("swap"); }, 220);
+    };
     const W = 2 * Math.PI;   // settles in about a second
     const at = (el) => { const h = host.getBoundingClientRect(), r = pill(el).getBoundingClientRect();
       return { x: r.left - h.left - host.clientLeft, y: r.top - h.top - host.clientTop, w: r.width, h: r.height }; };
@@ -185,6 +198,7 @@
       const sx = Math.min(22, Math.abs(v.x) * 0.045), sy = Math.min(22, Math.abs(v.y) * 0.045);   // the stretch along the path
       lens.style.transform = `translate(${(p.x - sx / 2).toFixed(2)}px,${(p.y - sy / 2).toFixed(2)}px)`;
       lens.style.width = (p.w + sx).toFixed(2) + "px"; lens.style.height = (p.h + sy).toFixed(2) + "px";
+      if (tag && tag.classList.contains("on")) tag.style.transform = `translateX(${(p.x + p.w / 2 - tag.offsetWidth / 2).toFixed(2)}px)`;
       const still = !cur || Object.values(v).every((x) => Math.abs(x) < 0.5);
       raf = live || !still ? requestAnimationFrame(step) : 0;
     };
@@ -200,15 +214,19 @@
       cur = el; live = true; host.classList.add("gliding"); lens.style.setProperty("--lc", colour(el));
       if (!raf) { last = 0; raf = requestAnimationFrame(step); }
       items.forEach((i) => i.classList.toggle("hot", i === el));
+      showTag(el);
     };
     host.addEventListener("pointermove", (e) => { const el = items.find((i) => i.contains(e.target)); if (el && (el !== cur || !host.classList.contains("gliding")) && !skip(el)) pick(el); });
     host.addEventListener("pointerleave", () => {
-      host.classList.remove("gliding"); items.forEach((i) => i.classList.remove("hot"));
+      host.classList.remove("gliding"); items.forEach((i) => i.classList.remove("hot")); tag && tag.classList.remove("on");
       idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while a name closes and the lens fades
     });
   }
   const navEl = $("nav.dock");
-  if (navEl) glide(navEl, $$(".mark, .tabs:not(.pill-ink) a, .icon-btn", navEl));
+  if (navEl) glide(navEl, $$(".mark, .tabs:not(.pill-ink) a, .icon-btn", navEl), {
+    // the current page already shows its name; the others float theirs above the bar
+    name: (el) => el.classList.contains("on") ? null : el.classList.contains("mark") ? "All posts" : el.classList.contains("icon-btn") ? "Search" : ($(".lb .t", el) || el).textContent.trim(),
+  });
 
   /* ── the nav's near-white pill: it sits on the page you're on, and travels to the next one when you move. It carries
      a dark copy of the tab row inside it, so whatever passes under it reads dark and nothing vanishes on white. ── */
@@ -237,11 +255,11 @@
     }
     pillEl.style.opacity = Math.max(0, Math.min(1, pillAt.o)).toFixed(3);
     const still = Math.abs(pillV.x) < 0.3 && Math.abs(pillV.w) < 0.3 && Math.abs(pillV.o) < 0.01 && Math.abs(g.x - pillAt.x) < 0.3 && Math.abs(g.w - pillAt.w) < 0.3 && Math.abs(g.o - pillAt.o) < 0.01;
-    pillRaf = now < pillAlive || !still ? requestAnimationFrame(pillStep) : 0;
+    pillRaf = now < pillAlive || !still ? (frame(pillStep), 1) : 0;
   };
-  const pillKick = (ms = 1400) => { if (!pillEl) return; pillAlive = performance.now() + ms; if (!pillRaf) { pillLast = 0; pillRaf = requestAnimationFrame(pillStep); } };
+  const pillKick = (ms = 1400) => { if (!pillEl) return; pillAlive = performance.now() + ms; if (!pillRaf) { pillLast = 0; pillRaf = 1; frame(pillStep); } };
   if (navEl && !reduce) {
-    pillEl = document.createElement("span"); pillEl.className = "pill"; pillEl.setAttribute("aria-hidden", "true");
+    pillEl = document.createElement("span"); pillEl.className = "dock-pill"; pillEl.setAttribute("aria-hidden", "true");
     tabsEl = $(".tabs", navEl);
     if (tabsEl) {
       pillInk = tabsEl.cloneNode(true); pillInk.className = "tabs pill-ink"; pillInk.removeAttribute("id");
@@ -659,11 +677,10 @@
     $$('script[type="application/ld+json"]', document.head).forEach((s) => s.remove());
     doc.querySelectorAll('head script[type="application/ld+json"]').forEach((s) => document.head.append(s.cloneNode(true)));
   };
-  let moving = false, shown = location.pathname;
+  let trip = 0, shown = location.pathname;
   async function go(url, { push = true, back = false } = {}) {
-    if (moving) return;
-    moving = true;
-    saveScroll();
+    const me = ++trip;   // a newer click (or Back) takes over this one
+    if (location.pathname === shown) saveScroll();
     const item = navItemFor(url.pathname), was = onItem();
     if (item && item !== was) setOn(item);   // the pill sets off at once
     hideToast();
@@ -671,7 +688,8 @@
     if (!reduce) html.classList.add("leaving");
     let text;
     try { [text] = await Promise.all([getPage(url.href), wait(reduce ? 0 : 600)]); }
-    catch { location.href = url.href; return; }
+    catch { if (me === trip) location.href = url.href; return; }
+    if (me !== trip) return;   // you chose somewhere else meanwhile
     const doc = new DOMParser().parseFromString(text, "text/html"), next = doc.getElementById("main");
     if (!next) { location.href = url.href; return; }
     page.leave && page.leave();   // keep your place in the post you're leaving
@@ -694,7 +712,6 @@
     main.focus({ preventScroll: true });   // screen readers hear the new page
     void main.offsetWidth;
     frame(() => { html.classList.remove("arriving"); play(); });
-    moving = false;
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
@@ -709,7 +726,10 @@
   const warm = (e) => { const url = ours(e.target.closest && e.target.closest("a[href]")); if (url && url.pathname !== location.pathname) getPage(url.href).catch(() => {}); };
   document.addEventListener("pointerover", warm, { passive: true });
   document.addEventListener("touchstart", warm, { passive: true });
-  addEventListener("popstate", () => { if (location.pathname !== shown) go(new URL(location.href), { push: false, back: true }); });   // a #section on the same page is the browser's
+  addEventListener("popstate", () => {
+    if (location.pathname !== shown) go(new URL(location.href), { push: false, back: true });
+    else if (html.classList.contains("leaving")) { trip++; html.classList.remove("leaving"); setOn(navItemFor(shown)); }   // Back mid-trip: stay here
+  });   // a #section on the same page is the browser's
 
   /* ── the feed: a feed is for a reader app (Feedly, NetNewsWire…), not a page to read, so the RSS button copies its
      address and says how to use it, instead of opening raw XML ── */

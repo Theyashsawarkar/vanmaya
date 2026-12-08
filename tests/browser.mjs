@@ -224,13 +224,30 @@ ok(curves.length === 1, "one easing curve for every transition " + JSON.stringif
 // clicking a tab travels there: the pill glides to it and the page drifts away before the new page loads (no flicker)
 await page.goto(B + "/"); await page.waitForTimeout(1200);
 { const tabsNow = await page.$$("nav.dock .tabs:not(.pill-ink) a"); const target = await tabsNow.at(-1).getAttribute("href");
-  const x0 = await page.evaluate(() => document.querySelector("nav.dock .pill")?.getBoundingClientRect().left ?? -1);
+  const x0 = await page.evaluate(() => document.querySelector("nav.dock .dock-pill")?.getBoundingClientRect().left ?? -1);
   await tabsNow.at(-1).click();
   await page.waitForTimeout(500);
-  const mid = await page.evaluate(() => ({ leaving: document.documentElement.classList.contains("leaving"), x: document.querySelector("nav.dock .pill").getBoundingClientRect().left, url: location.pathname }));
+  const mid = await page.evaluate(() => ({ leaving: document.documentElement.classList.contains("leaving"), x: document.querySelector("nav.dock .dock-pill").getBoundingClientRect().left, url: location.pathname }));
   await page.waitForURL("**" + target, { timeout: 4000 }).catch(() => {});
   ok(mid.leaving && mid.url === "/" && mid.x !== x0, "a tab click glides the pill and fades the page before leaving " + JSON.stringify({ x0, ...mid }));
   ok(new URL(page.url()).pathname === target, "and then arrives at " + target); }
+// pointing at other tabs never moves the current page's capsule (the bar keeps its width); their names float above
+{ await page.goto(B + "/c/devlog/"); await page.waitForTimeout(1500);
+  const cap = () => page.evaluate(() => ({ on: Math.round(document.querySelector("nav.dock .tabs:not(.pill-ink) a.on").getBoundingClientRect().left), w: Math.round(document.querySelector("nav.dock").getBoundingClientRect().width),
+    tag: document.querySelector("nav.dock .dock-tag.on")?.textContent || null }));
+  const start = await cap(), seen = [];
+  for (const el of (await page.$$("nav.dock .tabs:not(.pill-ink) a")).slice(0, 3)) { await el.hover(); await page.waitForTimeout(700); seen.push(await cap()); }
+  ok(seen.every((x) => x.on === start.on && x.w === start.w) && seen.every((x) => x.tag), "hovering other tabs never moves the capsule; their names float above " + JSON.stringify({ start, seen }));
+  await page.mouse.move(5, 300); }
+// the latest click wins: a second tab clicked during a trip is where you land, and the pill ends on it
+{ await page.goto(B + "/"); await page.waitForTimeout(1200);
+  const t = await page.$$("nav.dock .tabs:not(.pill-ink) a"), first = await t[0].getAttribute("href"), second = await t.at(-1).getAttribute("href");
+  await t[0].click(); await page.waitForTimeout(200); await t.at(-1).click();
+  await page.waitForFunction((h) => location.pathname === h && !document.documentElement.classList.contains("leaving"), second, { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(2200);
+  const end = await page.evaluate(() => { const on = document.querySelector("nav.dock .tabs:not(.pill-ink) a.on"), p = document.querySelector("nav.dock .dock-pill");
+    return { path: location.pathname, fit: on && p ? Math.round(Math.abs(on.getBoundingClientRect().left - p.getBoundingClientRect().left)) : -1 }; });
+  ok(end.path === second && end.fit <= 2, "the latest click wins and the pill ends on its tab " + JSON.stringify({ first, second, ...end })); }
 // moving between pages never reloads: the page (and its nav, pill and background) stays alive; Back works the same way
 { await page.goto(B + "/"); await page.waitForTimeout(1200);
   await page.evaluate(() => { window.__alive = 1; });
@@ -252,7 +269,7 @@ await page.goto(B + "/"); await page.waitForTimeout(1200);
   await page.evaluate(() => document.querySelector("main a[href^='/p/']").click());
   await page.waitForFunction(() => location.pathname.startsWith("/p/"), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(2200);
-  const fit = await page.evaluate(() => { const on = document.querySelector("nav.dock .tabs:not(.pill-ink) a.on"), pill = document.querySelector("nav.dock .pill");
+  const fit = await page.evaluate(() => { const on = document.querySelector("nav.dock .tabs:not(.pill-ink) a.on"), pill = document.querySelector("nav.dock .dock-pill");
     if (!on) return null; const a = on.getBoundingClientRect(), b = pill.getBoundingClientRect(), copy = document.querySelector(".pill-ink a.on .t");
     return { href: on.getAttribute("href"), dx: Math.round(Math.abs(a.left - b.left)), dw: Math.round(Math.abs(a.width - b.width)), name: copy && +getComputedStyle(copy).opacity }; });
   ok(fit && fit.href === topic && fit.dx <= 1 && fit.dw <= 1 && fit.name > 0.9, "on a post, the pill fits its topic's tab, name showing " + JSON.stringify({ topic, ...fit })); }
