@@ -47,9 +47,20 @@ await page.click("#toast button.primary");
 await page.waitForTimeout(900);
 ok(await page.evaluate(() => scrollY) > 300, "Resume scrolls to where you were");
 
+// the contents marker and back to the top follow the reading
+ok(await page.evaluate(() => document.querySelector(".toc-mark")?.classList.contains("on")), "the contents marker sits on the section you're in");
+ok(await page.evaluate(() => document.querySelector("#to-top").classList.contains("show")), "back to the top shows once you've scrolled");
+ok(await page.evaluate(() => [...document.querySelectorAll(".toc a")].every((a) => !/^\p{Extended_Pictographic}/u.test(a.textContent))), "the contents list has no emoji");
+await page.evaluate(() => scrollTo(0, 0));
+await page.waitForTimeout(400);
+ok(await page.evaluate(() => !document.querySelector("#to-top").classList.contains("show")), "back to the top hides at the top");
+await page.evaluate(() => scrollTo(0, 600));
+await page.waitForTimeout(400);
+
 // like, without the likes API: kept in this browser
 await page.click("#like");
 ok((await page.getAttribute("#like", "aria-pressed")) === "true", "Like turns on");
+ok((await page.textContent("#like .label")) === "Liked", "the like button says Liked");
 await page.keyboard.press("l");
 ok((await page.getAttribute("#like", "aria-pressed")) === "false", "l turns it off");
 

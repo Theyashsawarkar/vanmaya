@@ -109,7 +109,7 @@
     likeBtn.setAttribute("aria-pressed", String(on));
     const n = counts[s];
     $(".num", likeBtn).hidden = n === undefined;
-    $(".label", likeBtn).hidden = n !== undefined;
+    $(".label", likeBtn).textContent = on ? "Liked" : "Like";
     if (n !== undefined) $("#likes-num").textContent = n.toLocaleString();
     likeBtn.setAttribute("aria-label", on ? "Unlike this post" : "Like this post");
   }
@@ -272,18 +272,35 @@
     return Math.min(1, Math.max(0, (innerHeight * 0.35 - r.top) / r.height));
   }
   if (prose) {
-    const heads = $$("h2", prose), toc = $$(".toc a");
+    const heads = $$("h2", prose), toc = $$(".toc a"), mark = $(".toc-mark"), top = $("#to-top");
     let ticking = false;
     const onScroll = () => {
       ticking = false;
       const p = progress();
       if (bar) bar.style.width = (p * 100).toFixed(2) + "%";
-      let cur = null;
-      for (const h of heads) if (h.getBoundingClientRect().top < innerHeight * 0.4) cur = h.id;
+      // the section you're in, and how far through it (the marker sits on its title and grows as you read it)
+      const line = innerHeight * 0.4;
+      let i = -1;
+      heads.forEach((h, k) => { if (h.getBoundingClientRect().top < line) i = k; });
+      const cur = i >= 0 ? heads[i].id : null;
       toc.forEach((a) => a.classList.toggle("on", a.dataset.h === cur));
+      if (mark) {
+        const a = toc.find((x) => x.dataset.h === cur);
+        mark.classList.toggle("on", !!a);
+        if (a) {
+          const t0 = heads[i].getBoundingClientRect().top;
+          const t1 = i + 1 < heads.length ? heads[i + 1].getBoundingClientRect().top : prose.getBoundingClientRect().bottom;
+          const part = Math.min(1, Math.max(0, (line - t0) / Math.max(1, t1 - t0)));
+          mark.style.top = a.offsetTop + 4 + "px";
+          mark.style.height = Math.max(10, part * (a.offsetHeight - 8)) + "px";
+        }
+      }
+      if (top) top.classList.toggle("show", scrollY > innerHeight * 0.6);
       saveReading(p);
     };
     addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    addEventListener("resize", () => requestAnimationFrame(onScroll), { passive: true });
+    requestAnimationFrame(onScroll);
     toc.forEach((a) => a.addEventListener("click", (e) => {
       e.preventDefault();
       const h = document.getElementById(a.dataset.h);

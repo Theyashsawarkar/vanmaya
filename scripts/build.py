@@ -33,6 +33,7 @@ import shutil
 import sys
 import tempfile
 import tomllib
+import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -99,6 +100,14 @@ def _url(u):
 def slugify(text):
     s = re.sub(r"[^\w\s-]", "", text.lower(), flags=re.UNICODE)
     return re.sub(r"[\s_-]+", "-", s).strip("-") or "section"
+
+
+def plain(title):
+    """A heading for the contents list: without the emoji it starts with (they stay in the post)."""
+    t = title.strip()
+    while t and (unicodedata.category(t[0]) in ("So", "Sk", "Cf", "Mn", "Me") or t[0] in "\ufe0f\u200d\u20e3" or t[0].isspace()):
+        t = t[1:]
+    return t or title
 
 
 def markdown(src):
@@ -335,7 +344,8 @@ class Site:
         a = self.cfg
         full = title if title == a["title"] else f"{title} · {a['author']}"
         url = self.base + path
-        cfg = json.dumps({"likes": a.get("likes_api", ""), "author": a["author_url"]})
+        likes = os.environ.get("VANMAYA_LIKES_API", a.get("likes_api", ""))   # tests: "" (no real Worker)
+        cfg = json.dumps({"likes": likes, "author": a["author_url"]})
         return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -432,8 +442,9 @@ class Site:
         cat = self.cats[p["category"]]
         toc = ""
         if len(p["heads"]) >= 2:
-            toc = '<aside class="toc glass" aria-label="On this page"><b>On this page</b>' + "".join(
-                f'<a href="#{h}" data-h="{h}">{esc(t)}</a>' for h, t in p["heads"]) + "</aside>"
+            toc = ('<aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list">'
+                   '<span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span>'
+                   + "".join(f'<a href="#{h}" data-h="{h}">{esc(plain(t))}</a>' for h, t in p["heads"]) + "</div></aside>")
         others = [q for q in self.posts if q["slug"] != p["slug"]]
         others.sort(key=lambda q: (q["category"] == p["category"], q["date"]), reverse=True)
         nxt = others[:3]
@@ -456,16 +467,14 @@ class Site:
 </article>
 {more}
 <div class="progress" id="progress" aria-hidden="true"><b></b></div>
-<div class="dock glass" id="dock">
-  <button class="like" id="like" type="button" aria-pressed="false" title="Like (l)" data-slug="{p["slug"]}">
+<div class="fab" id="dock">
+  <button class="sp top" type="button" id="to-top" aria-label="Back to the top"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><span class="lb" aria-hidden="true">Back to the top</span></span></button>
+  <button class="sp like" type="button" id="like" aria-pressed="false" data-slug="{p["slug"]}"><span class="in"><span class="ic">
     <span class="burst" aria-hidden="true">{"".join(f'<i style="--a:{i * 36}deg"></i>' for i in range(10))}</span>
     <span class="heart" aria-hidden="true"><svg class="line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><svg class="fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg></span>
-    <span class="label">Like</span><span class="num" hidden><span id="likes-num"></span></span>
-  </button>
-  <span class="sep"></span>
-  <button class="icon-btn" type="button" id="copy-link" title="Copy link" aria-label="Copy link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
-  <button class="icon-btn" type="button" id="share" title="Share" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
-  <button class="icon-btn" type="button" id="to-top" title="Back to top" aria-label="Back to top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    <small class="num" hidden><span id="likes-num"></span></small></span><span class="lb label" aria-hidden="true">Like</span></span></button>
+  <button class="sp link" type="button" id="copy-link" aria-label="Copy link"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><span class="lb" aria-hidden="true">Copy link</span></span></button>
+  <button class="sp share" type="button" id="share" aria-label="Share"><span class="in"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span><span class="lb" aria-hidden="true">Share</span></span></button>
 </div>'''
         ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": p["summary"],
               "datePublished": str(p["date"]), "url": f"{self.base}/p/{p['slug']}/", "wordCount": p["words"],
