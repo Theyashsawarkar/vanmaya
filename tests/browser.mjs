@@ -22,6 +22,12 @@ let failed = 0;
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("response", (r) => r.status() >= 400 && !r.url().includes("draft-one") && errors.push(r.status() + " " + r.url()));
 page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+// if the walk dies (a timeout), say which requests were still open: that's usually why a page never finished loading
+const pending = new Map();
+page.on("request", (r) => pending.set(r, Date.now()));
+page.on("requestfinished", (r) => pending.delete(r));
+page.on("requestfailed", (r) => { console.log("request failed: " + r.url() + " " + (r.failure() || {}).errorText); pending.delete(r); });
+process.on("uncaughtException", (e) => { console.log("open requests: " + JSON.stringify([...pending].map(([r, t]) => `${r.url()} (${Math.round((Date.now() - t) / 1000)}s)`))); console.error(e); process.exit(1); });
 const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) failed++; };
 
 // back from the portfolio lands where you were

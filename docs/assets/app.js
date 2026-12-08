@@ -30,29 +30,39 @@
   }
   function hideToast() { clearTimeout(toastTimer); toastEl && toastEl.classList.remove("on"); }
 
+  const frame = (fn) => {
+    let done = false;
+    const go = () => { if (!done) { done = true; fn(performance.now()); } };
+    requestAnimationFrame(go);
+    setTimeout(go, 40);
+  };
+
   /* ── scrolling the page for you (back to the top, the contents, Resume): slow in, slow out, its pace set by the
      distance, the same in every browser (the browser's own smooth scroll is quick and differs everywhere). Your own
      wheel, touch or keys take over at once. ── */
-  let glideRaf = 0;
-  const stopGlide = () => { cancelAnimationFrame(glideRaf); glideRaf = 0; };
-  ["wheel", "touchstart", "keydown", "pointerdown"].forEach((t) => addEventListener(t, (e) => { if (glideRaf && !(t === "pointerdown" && e.target.closest && e.target.closest("a,button"))) stopGlide(); }, { passive: true }));
+  let glideId = 0, gliding = false;
+  const stopGlide = () => { glideId++; gliding = false; };
+  ["wheel", "touchstart", "keydown", "pointerdown"].forEach((t) => addEventListener(t, (e) => { if (gliding && !(t === "pointerdown" && e.target.closest && e.target.closest("a,button"))) stopGlide(); }, { passive: true }));
   function glideTo(y) {
     stopGlide();
     const from = scrollY, to = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)), d = to - from;
     if (reduce || Math.abs(d) < 2) { scrollTo({ top: to, behavior: "instant" }); return; }
     const dur = Math.min(2200, 700 + Math.sqrt(Math.abs(d)) * 22), t0 = performance.now();
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const mine = ++glideId;
+    gliding = true;
     const step = (now) => {
+      if (mine !== glideId) return;   // stopped, or a newer glide took over
       const t = Math.min(1, (now - t0) / dur);
       scrollTo({ top: from + d * ease(t), behavior: "instant" });
-      glideRaf = t < 1 ? requestAnimationFrame(step) : 0;
+      if (t < 1) frame(step); else gliding = false;
     };
-    glideRaf = requestAnimationFrame(step);
+    frame(step);
   }
   const glideToEl = (el, offset = 24) => el && glideTo(el.getBoundingClientRect().top + scrollY - offset);
 
   /* ── entrance: the hero's lines rise and the page's parts fade up; replayed for every page ── */
-  const play = () => requestAnimationFrame(() => requestAnimationFrame(() => html.classList.add("ready")));
+  const play = () => frame(() => frame(() => html.classList.add("ready")));
   play();
 
   /* ── depth: rim light follows the pointer, cards tilt toward it ── */
@@ -138,7 +148,7 @@
         paintLikeButton();
         num.style.transition = "none";
         num.style.transform = `translateY(${on ? "" : "-"}100%)`;
-        requestAnimationFrame(() => requestAnimationFrame(() => { num.style.transition = ""; num.style.transform = ""; }));
+        frame(() => frame(() => { num.style.transition = ""; num.style.transform = ""; }));
       }, 700);
     } else paintLikeButton();
     if (!API) return;
@@ -425,7 +435,7 @@
   function restoreTo(y) {
     // Wait for fonts so the page has its full height, then go back to the same place.
     const go = () => scrollTo({ top: y, behavior: "instant" });
-    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(go));
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => frame(go));
   }
   addEventListener("pageshow", (e) => { if (e.persisted) { html.classList.add("ready"); html.classList.remove("leaving", "arriving"); setOn(navItemFor(location.pathname)); } });
   const READ_KEY = "vm-reading";
@@ -526,8 +536,8 @@
       const r = prose.getBoundingClientRect();
       return Math.min(1, Math.max(0, (innerHeight * 0.35 - r.top) / r.height));
     };
-    const saveReading = (p) => {
-      if (!post || Date.now() - lastSave < 800) return;
+    const saveReading = (p, now = false) => {
+      if (!post || (!now && Date.now() - lastSave < 800)) return;
       lastSave = Date.now();
       const all = store.get(READ_KEY, {});
       const slug = post.dataset.slug;
@@ -536,6 +546,12 @@
       const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 30);
       store.set(READ_KEY, Object.fromEntries(keep));
     };
+    // leaving the post (another page here, a link out, closing the tab) keeps your place at once
+    if (prose) {
+      page.leave = () => saveReading(progress(), true);
+      addEventListener("pagehide", page.leave, on);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") page.leave(); }, on);
+    }
     if (prose) {
       const heads = $$("h2", prose), toc = $$(".toc a", main), mark = $(".toc-mark", main), top = $("#to-top", main);
       let ticking = false;
@@ -563,9 +579,9 @@
         if (top) top.classList.toggle("show", scrollY > innerHeight * 0.6);
         saveReading(p);
       };
-      addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true, signal });
-      addEventListener("resize", () => requestAnimationFrame(onScroll), { passive: true, signal });
-      requestAnimationFrame(onScroll);
+      addEventListener("scroll", () => { if (!ticking) { ticking = true; frame(onScroll); } }, { passive: true, signal });
+      addEventListener("resize", () => frame(onScroll), { passive: true, signal });
+      frame(onScroll);
       toc.forEach((a) => a.addEventListener("click", (e) => {
         e.preventDefault();
         const h = document.getElementById(a.dataset.h);
@@ -658,6 +674,7 @@
     catch { location.href = url.href; return; }
     const doc = new DOMParser().parseFromString(text, "text/html"), next = doc.getElementById("main");
     if (!next) { location.href = url.href; return; }
+    page.leave && page.leave();   // keep your place in the post you're leaving
     unmount(); stopGlide();
     if (push) history.pushState({ vm: 1 }, "", url.href);
     shown = url.pathname;
@@ -676,7 +693,7 @@
     mount(back ? "back_forward" : "navigate");
     main.focus({ preventScroll: true });   // screen readers hear the new page
     void main.offsetWidth;
-    requestAnimationFrame(() => { html.classList.remove("arriving"); play(); });
+    frame(() => { html.classList.remove("arriving"); play(); });
     moving = false;
   }
   document.addEventListener("click", (e) => {

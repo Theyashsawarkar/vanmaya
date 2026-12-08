@@ -609,7 +609,11 @@ def main(argv=None):
     except PostError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    print(f"{os.path.relpath(args.out)}/: {len(posts)} post{'s' if len(posts) != 1 else ''}")
+    try:
+        where = os.path.relpath(args.out)
+    except ValueError:   # Windows: the output is on another drive, so there's no relative path
+        where = os.path.abspath(args.out)
+    print(f"{where}/: {len(posts)} post{'s' if len(posts) != 1 else ''}")
     return 0
 
 
