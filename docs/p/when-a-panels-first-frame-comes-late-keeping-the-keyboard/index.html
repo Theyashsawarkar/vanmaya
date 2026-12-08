@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>When a panel&#x27;s first frame comes late: keeping the keyboard in vyom · Yash Sawarkar</title>
+<meta name="description" content="vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel&#x27;s frame is painted, not when vyom asks for the change.">
+<link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="article">
+<meta property="og:title" content="When a panel&#x27;s first frame comes late: keeping the keyboard in vyom">
+<meta property="og:description" content="vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel&#x27;s frame is painted, not when vyom asks for the change.">
+<meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/">
+<meta property="og:site_name" content="Yash Sawarkar · Blog">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/logo.svg?v=fc03ebcde2" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
+<link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/style.css?v=fc03ebcde2">
+<script>document.documentElement.classList.add("js");window.VM={"likes": "https://likes.theyashsawarkar.dev", "author": "https://theyashsawarkar.dev/"}</script>
+<script src="/assets/app.js?v=fc03ebcde2" defer></script>
+<meta property="article:published_time" content="2026-12-08">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "When a panel's first frame comes late: keeping the keyboard in vyom", "description": "vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel's frame is painted, not when vyom asks for the change.", "datePublished": "2026-12-08", "url": "https://blogs.theyashsawarkar.dev/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/", "wordCount": 1234, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+</head>
+<body class="reading">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="ambient" aria-hidden="true"><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<nav class="top glass" id="nav" aria-label="Site">
+  <a class="mark" href="/" title="Blog home"><img src="/assets/logo.svg?v=fc03ebcde2" width="30" height="30" alt="Vāṅmaya"></a>
+  <a class="brand" href="https://theyashsawarkar.dev/" title="Yash Sawarkar's portfolio">Yash Sawarkar</a>
+  <span class="sep"></span>
+  <div class="tabs"><a href="/"><span>All</span></a><a href="/c/linux/" class=on aria-current=page><span class=ind></span><span>Linux desktop</span></a><a href="/c/ai/"><span>AI agents</span></a><a href="/c/backend/"><span>Backend</span></a><a href="/c/mobile/"><span>Mobile</span></a><a href="/c/devlog/"><span>Devlog</span></a></div>
+  <span class="sep"></span>
+  <button class="icon-btn" type="button" id="open-search" title="Search (/)" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+</nav>
+<main class="wrap" id="main">
+<article class="post" data-slug="when-a-panels-first-frame-comes-late-keeping-the-keyboard" data-title="When a panel&#x27;s first frame comes late: keeping the keyboard in vyom">
+<header class="art-head">
+  <div class="cats"><a class="chip" href="/c/linux/">Linux desktop</a><span class="chip">vyom</span></div>
+  <h1>When a panel&#x27;s first frame comes late: keeping the keyboard in vyom</h1>
+  <p class="sub">vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel&#x27;s frame is painted, not when vyom asks for the change.</p>
+  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-08">8 Dec 2026</time> · 6 min read</span></div>
+</header>
+<div class="art-cover cover art-linux has-img" style="background-image:url(/media/when-a-panels-first-frame-comes-late-keeping-the-keyboard.png);view-transition-name:c-when-a-panels-first-frame-comes-late-keeping-the-keyboard"><span class="tooltag">vyom</span><span class="glyph glass"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v10H4zM9 20h6M12 16v4"/></svg></span></div>
+<div class="art">
+  <aside class="toc glass" aria-label="On this page"><b>On this page</b><a href="#the-symptom" data-h="the-symptom">🎹 The symptom</a><a href="#some-background-a-keyboard-like-a-windows" data-h="some-background-a-keyboard-like-a-windows">🪟 Some background: a keyboard like a window&#x27;s</a><a href="#why-it-broke-on-a-slow-frame" data-h="why-it-broke-on-a-slow-frame">⏱️ Why it broke on a slow frame</a><a href="#the-fix-settle-from-the-frame-not-the-request" data-h="the-fix-settle-from-the-frame-not-the-request">🔧 The fix: settle from the frame, not the request</a><a href="#tests" data-h="tests">🧪 Tests</a><a href="#what-it-changed" data-h="what-it-changed">📏 What it changed</a><a href="#the-lesson" data-h="the-lesson">💡 The lesson</a></aside>
+  <div class="prose" id="prose"><p>vyom is the panel runtime behind Vayu's launcher and system panels on Wayland: one resident GTK 4 process that runs small tools (a launcher, a calculator, quick settings, Docker, Wi-Fi and more) as keyboard-driven layer-shell panels. Since v0.13.0, several panels can be open at once and the keyboard behaves like a window's keyboard. v0.13.1 fixes a bug in that keyboard handling. The bug only showed up when a machine was slow, and it was easy to misread.</p>
+<h2 id="the-symptom">🎹 The symptom</h2>
+<p>You open a panel. It shows up lit, which is how vyom marks the panel that has the keyboard. But the keys you type go to the window behind it. You press the panel's key again (or click its capsule on the bar, Docker's in this case) to focus it, and it closes instead, because a tool's key toggles its panel.</p>
+<p>The same thing happened when you clicked a panel beside another one and its raise came late.</p>
+<h2 id="some-background-a-keyboard-like-a-windows">🪟 Some background: a keyboard like a window's</h2>
+<p>v0.13.0 gave panels window-like focus rules:</p>
+<ul><li>🔑 The panel opened last has the keyboard.</li><li>🖱️ A click on another panel gives the keyboard to that panel.</li><li>🪟 A click on a window gives the keyboard to the window, and the panels stay open.</li></ul>
+<p>Only the panel with the keyboard takes keys exclusively. The others take none. So how does vyom know you clicked a window? Sway doesn't send a message saying so. When you click a window, sway takes the keyboard away from the exclusive panel and gives it straight back. vyom watches for that blip: if the panel with the keyboard loses it, vyom checks again 40 ms later, and if no other panel has it, a window took the keyboard and the panel lets go.</p>
+<p>The trouble is that sway makes the same blip for another reason. It hands an exclusive panel the keyboard when the panel's surface maps (or takes a new keyboard mode or layer), and that handover is also a quick away-and-back. To vyom, it looks exactly like a click on a window.</p>
+<h2 id="why-it-broke-on-a-slow-frame">⏱️ Why it broke on a slow frame</h2>
+<p>vyom already knew about the handover blip. It ignored focus changes for 250 ms after it <em>asked</em> for a change: showing a panel, switching its keyboard mode, raising it.</p>
+<p>But sway doesn't act when vyom asks. It acts when the surface commits, and that happens with the panel's next frame. Usually the frame comes well within 250 ms. A cold panel or a busy machine is a different story: first frames came 230-380 ms after the request on the desktop the day this was fixed, and once 3 s. By then the 250 ms window had closed, so sway's handover looked like a click on a window, and the panel gave up the keyboard it had just been given.</p>
+<p>The timer was right. It just started at the wrong moment.</p>
+<h2 id="the-fix-settle-from-the-frame-not-the-request">🔧 The fix: settle from the frame, not the request</h2>
+<p>The new rule is short. Each change vyom makes (a panel shown, a keyboard mode, a raise) counts as settling until the panel has painted the frame that carries it, then for 250 ms more. If the frame never comes, the hold runs out after 2 s.</p>
+<p>The logic lives in a small pure class in <code>vyom/places.py</code>, so it can be tested without GTK:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">class</span><span class="w"> </span><span class="nc">Settle</span><span class="p">:</span>
+    <span class="n">AFTER</span> <span class="o">=</span> <span class="mf">0.25</span>
+    <span class="n">HOLD</span> <span class="o">=</span> <span class="mf">2.0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">until</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">holds</span> <span class="o">=</span> <span class="p">{}</span>    <span class="c1"># panel name -&gt; when its hold runs out without a frame</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">now</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">seconds</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""A change takes effect now (nothing left to paint for it)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">until</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">until</span><span class="p">,</span> <span class="n">now</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">AFTER</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">hold</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">now</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""name's change takes effect with its next frame."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">holds</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">now</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">HOLD</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">painted</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">now</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""name painted that frame: sway has it now, settling from here."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">holds</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""No change of Vyom's own is under way: a focus notice now is yours."""</span>
+        <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">holds</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+            <span class="k">if</span> <span class="n">end</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">:</span>
+                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">holds</span><span class="p">[</span><span class="n">n</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">now</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">until</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">holds</span></code></pre>
+<p>Each panel gets its own hold, so two panels changing at once don't cut each other short. <code>quiet()</code> is true only when no hold is open and the 250 ms after the last frame has passed.</p>
+<p>The app connects this to GTK's frame clock. After it shows a panel, and from <code>Panel.set_keys</code> and <code>raise_up</code>, it calls <code>settle_after</code>:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">settle_after</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">panel</span><span class="p">):</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">panel</span><span class="o">.</span><span class="n">plugin</span><span class="o">.</span><span class="n">name</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">settling</span><span class="o">.</span><span class="n">hold</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span>
+    <span class="n">clock</span> <span class="o">=</span> <span class="n">panel</span><span class="o">.</span><span class="n">get_frame_clock</span><span class="p">()</span> <span class="k">if</span> <span class="n">panel</span><span class="o">.</span><span class="n">get_visible</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">clock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>   <span class="c1"># nothing to paint yet: the hold runs out after Settle.HOLD</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">painted</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span><span class="p">):</span>
+        <span class="n">c</span><span class="o">.</span><span class="n">disconnect</span><span class="p">(</span><span class="n">hid</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">settling</span><span class="o">.</span><span class="n">painted</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span>
+    <span class="n">hid</span> <span class="o">=</span> <span class="n">clock</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">"after-paint"</span><span class="p">,</span> <span class="n">painted</span><span class="p">)</span>
+    <span class="n">panel</span><span class="o">.</span><span class="n">queue_draw</span><span class="p">()</span>   <span class="c1"># a frame comes even when nothing on it changed</span></code></pre>
+<p>The <code>queue_draw()</code> matters. A raise or a keyboard-mode change may not change anything on screen, and GTK only paints when something needs drawing. Asking for a frame means <code>after-paint</code> fires even then.</p>
+<p>The focus checks then ask <code>Settle.quiet()</code> before treating a blip as a click on a window:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="o">.</span><span class="n">focus</span> <span class="o">!=</span> <span class="n">name</span> <span class="ow">or</span> <span class="n">panel</span><span class="o">.</span><span class="n">is_active</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">settling</span><span class="o">.</span><span class="n">quiet</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()):</span>
+    <span class="k">return</span>
+<span class="n">GLib</span><span class="o">.</span><span class="n">timeout_add</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lost_check</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span></code></pre>
+<p>Nothing else changed. A click on a window, made while vyom isn't changing anything, still gives the window the keyboard, as it did before.</p>
+<h2 id="tests">🧪 Tests</h2>
+<p><code>tests/test_places.py</code> has a new set of Settling tests:</p>
+<ul><li>🐢 a 270 ms first frame, the case that used to fail</li><li>⚡ a quick first frame, which should behave as before</li><li>🕳️ a frame that never comes, where the 2 s hold has to end</li><li>👥 two panels settling at once</li></ul>
+<p>Because <code>Settle</code> takes the time as an argument, these tests don't need GTK, a compositor or real waiting.</p>
+<h2 id="what-it-changed">📏 What it changed</h2>
+<p>The numbers were measured headless, in a nested sway with a real waybar:</p>
+<ul><li>🐳 A bar click opening patra (the Docker tool) got the keys 6 times in 6. Before: 5 in 6.</li><li>🧭 The launcher plus quick settings, opened over a window: 7 in 7. Before: 2 in 7.</li><li>🔁 dvara, patra, kendra, ganit, and dvara with kendra, with and without windows on either workspace, opened by <code>swaymsg</code> and by a key binding: 40 in 40 kept the keyboard across a workspace switch and back.</li><li>🖱️ A click on a window still takes the keyboard, and a click on a panel gives it back.</li></ul>
+<h2 id="the-lesson">💡 The lesson</h2>
+<blockquote><p>Time things from when they happen, not from when you asked for them.</p></blockquote>
+<p>A fixed delay after a request quietly assumes that the request lands within that delay. On a fast machine that's almost always true, so the bug only shows up when the machine is busy, which is also when it's hardest to work out why. Tying the window to the frame the compositor actually receives removes the guess.</p>
+<p>The fix shipped in v0.13.1. vyom and its tools are on GitHub (github.com/Theyashsawarkar/vyom), and the site is at https://vyom.theyashsawarkar.dev/.</p></div>
+  <div></div>
+</div>
+</article>
+
+<div class="progress" id="progress" aria-hidden="true"><b></b></div>
+<div class="dock glass" id="dock">
+  <button class="like" id="like" type="button" aria-pressed="false" title="Like (l)" data-slug="when-a-panels-first-frame-comes-late-keeping-the-keyboard">
+    <span class="burst" aria-hidden="true"><i style="--a:0deg"></i><i style="--a:36deg"></i><i style="--a:72deg"></i><i style="--a:108deg"></i><i style="--a:144deg"></i><i style="--a:180deg"></i><i style="--a:216deg"></i><i style="--a:252deg"></i><i style="--a:288deg"></i><i style="--a:324deg"></i></span>
+    <span class="heart" aria-hidden="true"><svg class="line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg><svg class="fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg></span>
+    <span class="label">Like</span><span class="num" hidden><span id="likes-num"></span></span>
+  </button>
+  <span class="sep"></span>
+  <button class="icon-btn" type="button" id="copy-link" title="Copy link" aria-label="Copy link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+  <button class="icon-btn" type="button" id="share" title="Share" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
+  <button class="icon-btn" type="button" id="to-top" title="Back to top" aria-label="Back to top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+</div>
+</main>
+<footer class="glass">
+  <div class="who"><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a><span>© 2026 · written with <a href="https://kirti.theyashsawarkar.dev/">Kīrti</a></span></div>
+  <figure class="verse"><blockquote lang="sa">अनुद्वेगकरं वाक्यं सत्यं प्रियहितं च यत्।<br>स्वाध्यायाभ्यसनं चैव वाङ्मयं तप उच्यते।।</blockquote><figcaption>Words that cause no distress, that are true, pleasant and beneficial, and the regular practice of study: this is called the austerity of speech (vāṅmaya tapas). <cite>Bhagavad Gītā 17.15</cite></figcaption></figure>
+  <div class="links"><a href="/feed.xml">RSS</a><a href="https://github.com/Theyashsawarkar" rel="me noopener">GitHub</a><a href="https://www.linkedin.com/in/yash-sawarkar-2b6890396/" rel="me noopener">LinkedIn</a><a href="https://x.com/theyashsawarkar" rel="me noopener">X</a></div>
+</footer>
+<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Search posts">
+  <label class="field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search posts and tools" autocomplete="off" spellcheck="false" aria-label="Search posts and tools"><button class="x" type="button" id="q-clear" title="Clear" aria-label="Clear search">✕</button></label>
+  <div class="chips" id="qchips"></div>
+  <div class="results" id="results" role="listbox"></div>
+  <div class="hint"><span>↑ ↓ move</span><span>↵ open</span><span>esc close</span></div>
+</div>
+</body>
+</html>
