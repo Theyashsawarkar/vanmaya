@@ -123,17 +123,15 @@
     if (had !== undefined) counts[s] = Math.max(0, had + (on ? 1 : -1));
     const num = $("#likes-num");
     if (num && !reduce && had !== undefined) {
-      num.style.transition = "transform .5s cubic-bezier(.65,0,.35,1)";
+      num.style.transition = "transform .7s cubic-bezier(.65,0,.35,1)";
       num.style.transform = `translateY(${on ? "-" : ""}100%)`;
       setTimeout(() => {
         paintLikeButton();
         num.style.transition = "none";
         num.style.transform = `translateY(${on ? "" : "-"}100%)`;
         requestAnimationFrame(() => requestAnimationFrame(() => { num.style.transition = ""; num.style.transform = ""; }));
-      }, 500);
+      }, 700);
     } else paintLikeButton();
-    likeBtn.classList.remove("pop");
-    if (on && !reduce) { void likeBtn.offsetWidth; likeBtn.classList.add("pop"); }
     if (!API) return;
     likeBusy = true;
     try {
@@ -147,8 +145,35 @@
     finally { likeBusy = false; }
   }
   if (likeBtn) {
-    likeBtn.addEventListener("click", toggleLike);
+    // the red blooms out from where you clicked (from the middle for the keyboard)
+    likeBtn.addEventListener("click", (e) => {
+      const r = $(".in", likeBtn).getBoundingClientRect(), mouse = e.detail > 0;
+      likeBtn.style.setProperty("--cx", mouse ? e.clientX - r.left + "px" : "50%");
+      likeBtn.style.setProperty("--cy", mouse ? e.clientY - r.top + "px" : "50%");
+      toggleLike();
+    });
     paintLikeButton();
+  }
+
+  // the gliding lens: one near-white glass travels to the button you point at and fits its name as it opens
+  const fab = $("#dock"), lens = fab && $(".lens", fab);
+  if (lens && matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    let cur = null, raf = 0, idle = 0;
+    const follow = () => {
+      if (cur) { lens.style.top = cur.offsetTop + "px"; lens.style.width = $(".in", cur).offsetWidth + "px"; }
+      raf = requestAnimationFrame(follow);
+    };
+    $$(".sp", fab).forEach((sp) => sp.addEventListener("pointerenter", () => {
+      if (sp.matches(".top:not(.show)")) return;
+      clearTimeout(idle);
+      if (!cur) { lens.style.transition = "none"; lens.style.top = sp.offsetTop + "px"; void lens.offsetWidth; lens.style.transition = ""; }
+      cur = sp; fab.classList.add("lit");
+      if (!raf) follow();
+    }));
+    fab.addEventListener("pointerleave", () => {
+      fab.classList.remove("lit");
+      idle = setTimeout(() => { cancelAnimationFrame(raf); raf = 0; cur = null; }, 1000);   // keep fitting while the name closes
+    });
   }
   loadCounts();
 

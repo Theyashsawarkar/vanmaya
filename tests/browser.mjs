@@ -44,17 +44,19 @@ await page.goto(B + "/p/never-post-twice/");
 await page.waitForTimeout(1500);
 ok(/Pick up where you left off/.test(await page.textContent("#toast")), "the post offers Resume");
 await page.click("#toast button.primary");
-await page.waitForTimeout(900);
+await page.waitForTimeout(1200);
 ok(await page.evaluate(() => scrollY) > 300, "Resume scrolls to where you were");
 
 // the contents marker and back to the top follow the reading
 ok(await page.evaluate(() => document.querySelector(".toc-mark")?.classList.contains("on")), "the contents marker sits on the section you're in");
 ok(await page.evaluate(() => document.querySelector("#to-top").classList.contains("show")), "back to the top shows once you've scrolled");
 ok(await page.evaluate(() => [...document.querySelectorAll(".toc a")].every((a) => !/^\p{Extended_Pictographic}/u.test(a.textContent))), "the contents list has no emoji");
-await page.evaluate(() => scrollTo(0, 0));
+// back to the top, and stay there (a smooth scroll still under way could pull the page down again)
+await page.waitForFunction(() => { scrollTo({ top: 0, behavior: "instant" }); return scrollY === 0 && parseFloat(document.querySelector("#progress b").style.width || "0") === 0; }, null, { timeout: 4000, polling: 200 }).catch(() => {});
 await page.waitForTimeout(400);
 ok(await page.evaluate(() => !document.querySelector("#to-top").classList.contains("show")), "back to the top hides at the top");
-ok(await page.evaluate(() => parseFloat(document.querySelector("#progress b").style.width || "0") === 0), "the bar is empty at the top");
+const atTop = await page.evaluate(() => [scrollY, document.querySelector("#progress b").style.width, document.documentElement.scrollHeight, innerHeight, document.activeElement?.id || document.activeElement?.tagName]);
+ok(parseFloat(atTop[1] || "0") === 0, "the bar is empty at the top " + JSON.stringify(atTop));
 // the bar and the scroll stay in step: at every point down the page the bar shows exactly how far you've
 // scrolled (like the scrollbar), within 1%, also after the window changes size
 async function barMatchesScroll(label) {
@@ -123,7 +125,7 @@ const grow = anim.find((x) => x.p === "grid-template-columns");
 const bez = grow && (grow.e.match(/cubic-bezier\(([^)]+)\)/) || [])[1]?.split(",").map(Number);
 ok(bez && Math.abs(bez[0] + bez[2] - 1) < .01 && Math.abs(bez[1] + bez[3] - 1) < .01 && bez[0] > .4 && grow.d >= 900,
   "the name eases in and out, the same on both sides " + JSON.stringify(grow));
-await page.waitForTimeout(1300);
+await page.waitForFunction(() => { const t = document.querySelector(".fl.gh .t"); return t.clientWidth > 30 && t.scrollWidth <= t.clientWidth + 1; }, null, { timeout: 3000 }).catch(() => {});
 ok(await page.$eval(".fl.gh .t", (t) => t.clientWidth > 30 && t.scrollWidth <= t.clientWidth + 1), "the footer name opens to its whole width");
 for (const [url, sel] of [[B + "/p/never-post-twice/", "#share"], [B + "/p/never-post-twice/", "#copy-link"]]) {
   await page.goto(url);
