@@ -54,6 +54,31 @@ ok(await page.evaluate(() => [...document.querySelectorAll(".toc a")].every((a) 
 await page.evaluate(() => scrollTo(0, 0));
 await page.waitForTimeout(400);
 ok(await page.evaluate(() => !document.querySelector("#to-top").classList.contains("show")), "back to the top hides at the top");
+ok(await page.evaluate(() => parseFloat(document.querySelector("#progress b").style.width || "0") === 0), "the bar is empty at the top");
+// the bar and the scroll stay in step: at every point down the page the bar shows exactly how far you've
+// scrolled (like the scrollbar), within 1%, also after the window changes size
+async function barMatchesScroll(label) {
+  const off = [];
+  for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.evaluate((f) => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * f), f);
+    // give the frame a moment (up to 2 s on a slow machine), then compare
+    await page.waitForFunction(() => Math.abs(parseFloat(document.querySelector("#progress b").style.width || "0") -
+      scrollY / (document.documentElement.scrollHeight - innerHeight) * 100) <= 1, null, { timeout: 2000 }).catch(() => {});
+    const [bar, real] = await page.evaluate(() => [parseFloat(document.querySelector("#progress b").style.width || "0"),
+      scrollY / (document.documentElement.scrollHeight - innerHeight) * 100]);
+    if (Math.abs(bar - real) > 1) off.push(`${Math.round(f * 100)}%: bar ${bar.toFixed(1)} vs scroll ${real.toFixed(1)}`);
+  }
+  ok(off.length === 0, `the bar matches the scroll at 0/25/50/75/100% (${label}) ${off.join("; ")}`);
+}
+await barMatchesScroll("desktop");
+const size = page.viewportSize();
+await page.setViewportSize({ width: 390, height: 800 });
+await page.waitForTimeout(300);
+await barMatchesScroll("after resizing to a phone");
+await page.setViewportSize(size);
+await page.waitForTimeout(300);
+await page.evaluate(() => scrollTo(0, 600));
+await page.waitForTimeout(300);
 await page.evaluate(() => scrollTo(0, 600));
 await page.waitForTimeout(400);
 

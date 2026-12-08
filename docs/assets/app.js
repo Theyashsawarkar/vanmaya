@@ -276,8 +276,10 @@
     let ticking = false;
     const onScroll = () => {
       ticking = false;
-      const p = progress();
-      if (bar) bar.style.width = (p * 100).toFixed(2) + "%";
+      const p = progress();   // through the post's text: what Resume keeps
+      // the bar follows the page itself, exactly like the scrollbar (header and cover included)
+      const room = document.documentElement.scrollHeight - innerHeight;
+      if (bar) bar.style.width = (room > 0 ? Math.min(1, Math.max(0, scrollY / room)) * 100 : 0).toFixed(2) + "%";
       // the section you're in, and how far through it (the marker sits on its title and grows as you read it)
       const line = innerHeight * 0.4;
       let i = -1;

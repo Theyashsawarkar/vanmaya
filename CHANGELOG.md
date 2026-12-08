@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The reading bar at the top follows the page exactly like the scrollbar (it used to count only the post's text, so it ran ahead of the scroll). The browser test checks it at 0, 25, 50, 75 and 100% down the page, also after a resize.
 - A post's "On this page" is a thin line beside the titles with a near-white marker that slides to the section you're in and grows as you read through it; the titles leave out their emoji (they stay in the post).
 - Like, copy link, share and back to the top are separate glass spheres on the right, like the portfolio's links: pointing at one slides its name out to the left in its colour (like red, share blue). Back to the top is first and shows once you've scrolled; the like button says Liked. On a phone they sit in a row along the bottom.
 - The browser test builds without the real likes Worker (`VANMAYA_LIKES_API=""`), so its like checks pass again.
