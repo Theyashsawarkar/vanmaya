@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A post's own image (Kīrti's 16:9 cover) is shown whole: no cropping on the home page, the cards, the topic pages or the post, and no tag, icon or shade drawn over it. Posts without an image keep the drawn covers.
+- index.json lists each post's image (`i`, its full URL), for the portfolio's Blog page.
 
 ## 0.1.0 (2026-12-07)
 

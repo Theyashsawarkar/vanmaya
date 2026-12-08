@@ -484,7 +484,8 @@ class Site:
     def index_json(self):
         return json.dumps([{"s": p["slug"], "t": p["title"], "d": p["summary"], "c": p["category"],
                             "ct": self.cats[p["category"]]["title"], "o": p["tool"], "date": str(p["date"]),
-                            "m": p["minutes"]} for p in self.posts], ensure_ascii=False, separators=(",", ":"))
+                            "m": p["minutes"], **({"i": f"{self.base}/media/{p['cover']}"} if p["cover"] else {})}
+                           for p in self.posts], ensure_ascii=False, separators=(",", ":"))
 
     def feed(self):
         a = self.cfg
