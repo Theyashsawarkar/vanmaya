@@ -73,9 +73,10 @@ ok(await page.evaluate(() => !document.querySelector("#progress, .progress")), "
 // never back, and it reaches the last section at the end; also after the window changes size
 async function markerFollows(label) {
   const seen = [];
-  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" })); await page.waitForTimeout(500);   // start from the top, settled
+  // (each scroll also fires its event: headless WebKit draws no frames, so it wouldn't fire one by itself)
+  await page.evaluate(() => { scrollTo({ top: 0, behavior: "instant" }); dispatchEvent(new Event("scroll")); }); await page.waitForTimeout(500);   // start from the top, settled
   for (const f of [0.1, 0.3, 0.5, 0.7, 0.9, 1]) {
-    await page.evaluate((f) => scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * f, behavior: "instant" }), f);
+    await page.evaluate((f) => { scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * f, behavior: "instant" }); dispatchEvent(new Event("scroll")); }, f);
     await page.waitForTimeout(450);
     seen.push(await page.evaluate(() => { const m = document.querySelector(".toc-mark"); return m && m.classList.contains("on") ? parseFloat(m.style.top) + parseFloat(m.style.height) : -1; }));
   }
@@ -259,7 +260,7 @@ await page.goto(B + "/"); await page.waitForTimeout(1200);
 { await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })); await page.waitForTimeout(900);
   const start = await page.evaluate(() => scrollY);
   await page.click("#to-top");
-  const ys = await page.evaluate(() => new Promise((ok) => { const v = [], t0 = performance.now(); const tick = () => { v.push([Math.round(performance.now() - t0), Math.round(scrollY)]); scrollY > 0 && performance.now() - t0 < 4000 ? requestAnimationFrame(tick) : ok(v); }; tick(); }));
+  const ys = await page.evaluate(() => new Promise((ok) => { const v = [], t0 = performance.now(); const tick = () => { v.push([Math.round(performance.now() - t0), Math.round(scrollY)]); scrollY > 0 && performance.now() - t0 < 4000 ? setTimeout(tick, 30) : ok(v); }; tick(); }));
   const took = ys.at(-1)[0], early = ys.find(([t]) => t >= took * 0.06 && t <= took * 0.35);
   // starts slowly: in its first third it has covered far less than a third of the way (an ease-in-out covers ~10%)
   ok(took >= 700 && early && (start - early[1]) / start < early[0] / took, "back to the top glides slow in, slow out " + JSON.stringify({ start, took, early })); }
