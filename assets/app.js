@@ -315,7 +315,7 @@
     words.forEach((w) => { s = s.replace(new RegExp("(" + esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
     return s;
   };
-  const thumb = (p) => p.i ? `<span class="th"><img src="${esc(p.i)}" alt="" loading="lazy"></span>` : `<span class="th cover art-${esc(p.c)}"></span>`;
+  const thumb = (p) => `<span class="th"><img src="${esc(p.i)}" alt="" loading="lazy"></span>`;
   const postRow = (p, words, i) => `<a class="res ${i === sel ? "on" : ""}" role="option" aria-selected="${i === sel}" data-i="${i}" href="/p/${p.s}/">${thumb(p)}<span><b>${hl(p.t, words)}</b>` +
     `<small>${esc(p.ct)}${p.o ? " · " + esc(p.o) : ""}${(p.g || []).length ? " · #" + p.g.map(esc).join(" #") : ""} · ${fmtDate(p.date)} · ${p.m} min</small></span><span class="act">↵ open</span></a>`;
   function addToken(s) {
@@ -359,7 +359,7 @@
     const it = items[sel];
     hintEl.innerHTML = `<span>↑ ↓ move</span><span>↵ ${it && it.s ? "add filter" : "open"}</span><span>tab add filter</span>${tokens.length ? "<span>⌫ remove filter</span>" : ""}<span>esc ${q.value ? "clear" : "close"}</span>`;
     const p = it && it.p;
-    prevEl.innerHTML = p ? `<div class="pv-cov">${p.i ? `<img src="${esc(p.i)}" alt="">` : `<span class="cover art-${esc(p.c)}" style="display:block;height:100%"></span>`}</div>` +
+    prevEl.innerHTML = p ? `<div class="pv-cov"><img src="${esc(p.i)}" alt=""></div>` +
       `<small>${esc(p.ct)} · ${fmtDate(p.date)} · ${p.m} min</small><h4>${esc(p.t)}</h4><p>${esc(p.d)}</p>` +
       `<div class="pv-tags">${tagsOf(p).map((t) => `<button type="button" class="s-pill tag" data-tag="${esc(t)}"># ${esc(t)}</button>`).join("")}</div><a class="pv-go" href="/p/${p.s}/">Read the post ↵</a>`
       : `<div class="pv-empty">${it && it.s ? "Enter adds this filter" : "Nothing to preview"}</div>`;

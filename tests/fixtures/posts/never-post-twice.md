@@ -3,6 +3,7 @@ title = "A bot that must never post twice"
 summary = "What happens when the browser dies after the Post click, and why \"unsure\" is a state of its own."
 date = 2026-12-07
 category = "ai"
+cover = "never-post-twice.png"
 tool = "Kīrti"
 tags = ["social", "reliability"]
 +++

@@ -74,6 +74,17 @@ class Posts(unittest.TestCase):
         with self.assertRaisesRegex(build.PostError, "slug"):
             build.parse_post(post(good, "Bad Name.md"), CATS)
 
+    def test_a_published_post_needs_its_real_cover(self):
+        good = '+++\ntitle = "T"\nsummary = "S"\ndate = 2026-12-07\ncategory = "ai"\n+++\nBody\n'
+        folder = os.path.dirname(post(good))                     # no cover at all
+        with self.assertRaisesRegex(build.PostError, "needs a cover"):
+            build.load_posts(folder, CATS)
+        folder = os.path.dirname(post(good.replace('category = "ai"', 'category = "ai"\ncover = "gone.png"')))
+        with self.assertRaisesRegex(build.PostError, "missing"):   # named, but not there
+            build.load_posts(folder, CATS)
+        folder = os.path.dirname(post(good.replace('category = "ai"', 'category = "ai"\ndraft = true')))
+        self.assertEqual(build.load_posts(folder, CATS), [])     # a draft may wait for its cover
+
     def test_drafts_are_left_out_and_newest_is_first(self):
         posts = build.load_posts(FIX, CATS)
         slugs = [p["slug"] for p in posts]
@@ -94,6 +105,11 @@ class Site(unittest.TestCase):
                 page = f.read()
             self.assertIn('href="https://theyashsawarkar.dev/"', page)       # the name opens the portfolio
             self.assertIn('id="like"', page)
+            # the real cover, never a blurred stand-in
+            self.assertIn("background-image:url(/media/never-post-twice.png)", page)
+            for rel in ("index.html", "p/never-post-twice/index.html", "assets/style.css", "assets/app.js"):
+                with open(os.path.join(out, rel)) as f:
+                    self.assertNotRegex(f.read(), r"art-(linux|ai|backend|mobile|devlog)|has-img|--art", rel)
             self.assertIn("स्वाध्यायाभ्यसनं", page)                             # the verse in the footer
             self.assertNotIn("feed.xml\" title=\"RSS", page.split("<nav")[1].split("</nav>")[0])  # no RSS in the nav
             # the post's tags are buttons that open search: topic, tool, then its own tags (no repeats)

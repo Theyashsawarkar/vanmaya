@@ -108,27 +108,14 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 
 /* continue reading */
 
-/* covers: drawn per topic until a post has its own image */
-.cover{position:relative;overflow:hidden;background:#09090b center/cover no-repeat;isolation:isolate}
-.cover:not(.has-img)::before{content:"";position:absolute;inset:-25%;background:var(--art);filter:blur(30px) saturate(115%);transition:transform 1.6s var(--fluid)}
-.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.6))}
-.art-linux{--art:radial-gradient(circle at 25% 30%,#4c5670,transparent 55%),radial-gradient(circle at 80% 70%,#2c3446,transparent 60%),#0d0f14}
-.art-ai{--art:radial-gradient(circle at 70% 30%,#5b4a6e,transparent 55%),radial-gradient(circle at 20% 80%,#2e3a4c,transparent 60%),#0e0d13}
-.art-backend{--art:radial-gradient(circle at 30% 70%,#3e5650,transparent 55%),radial-gradient(circle at 80% 20%,#33404a,transparent 60%),#0b100f}
-.art-mobile{--art:radial-gradient(circle at 60% 40%,#6a5446,transparent 55%),radial-gradient(circle at 15% 85%,#3b3030,transparent 60%),#110d0b}
-.art-devlog{--art:radial-gradient(circle at 40% 40%,#4a4a52,transparent 55%),radial-gradient(circle at 85% 80%,#2a2a30,transparent 60%),#0c0c0e}
-.cover .glyph{position:absolute;right:18px;bottom:18px;z-index:2;width:52px;height:52px;border-radius:18px;display:grid;place-items:center;color:#f4f4f2}
-.cover .tooltag{position:absolute;left:20px;bottom:22px;z-index:2;font:500 12px var(--mono);color:rgba(244,244,242,.88)}
-a:hover .cover:not(.has-img)::before{transform:scale(1.1) rotate(2deg)}
-/* a post's own image: shown whole (16:9, like the images Kīrti makes), nothing drawn over it */
-.cover.has-img{background-size:contain;background-color:#0b0b0d}
-.cover.has-img::after,.cover.has-img .glyph,.cover.has-img .tooltag{display:none}
+/* covers: every post's own image, whole, 16:9 (a published post must have one: scripts/build.py) */
+.cover{position:relative;overflow:hidden;background:#0b0b0d center/contain no-repeat;isolation:isolate}
+a:hover /* a post's own image: shown whole (16:9, like the images Kīrti makes), nothing drawn over it */
 
 /* featured */
 .featured{display:grid;grid-template-columns:1.35fr 1fr;border-radius:var(--r-panel);padding:10px;gap:10px;transition:transform var(--t) var(--fluid)}
 .featured:hover{transform:translateY(-4px)}
-.featured .cover{min-height:400px;border-radius:31px}
-.featured .cover.has-img{min-height:0;aspect-ratio:16/9;align-self:center}
+.featured .cover{border-radius:31px;aspect-ratio:16/9;align-self:center}
 .featured .body{padding:34px 30px 26px;display:flex;flex-direction:column}
 .featured h2{font:400 clamp(40px,4vw,58px)/1 var(--serif);margin:18px 0 16px;letter-spacing:-.02em}
 .featured p{color:var(--ink2);margin:0;font-size:17px}
@@ -156,10 +143,8 @@ a:hover .go i{transform:translateX(3px) rotate(-45deg)}
 .card{grid-column:span 2;border-radius:var(--r-card);padding:8px;display:flex;flex-direction:column;transform-style:preserve-3d;transition:transform var(--t) var(--fluid),background var(--t-color) var(--fluid);content-visibility:auto;contain-intrinsic-size:auto 420px}
 .card:hover{background:var(--glass2)}
 .grid:not(.three) .card:nth-child(5n+1),.grid:not(.three) .card:nth-child(5n+2){grid-column:span 3}
-.grid:not(.three) .card:nth-child(5n+1) .cover,.grid:not(.three) .card:nth-child(5n+2) .cover{height:250px}
 .grid:not(.three) .card:nth-child(5n+1) h3,.grid:not(.three) .card:nth-child(5n+2) h3{font-size:34px}
-.card .cover{height:180px;border-radius:21px}
-.card .cover.has-img{height:auto;aspect-ratio:16/9}
+.card .cover{border-radius:21px;aspect-ratio:16/9}
 .card .body{padding:18px 14px 12px;display:flex;flex-direction:column;gap:9px;flex:1}
 .card h3{font:400 28px/1.06 var(--serif);margin:0;letter-spacing:-.01em}
 .card p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.55}
@@ -217,8 +202,7 @@ a:hover .go i{transform:translateX(3px) rotate(-45deg)}
 .res.on{background:var(--glass-hi)}
 .res .th{width:72px;height:41px;border-radius:11px;flex:none;overflow:hidden;display:block}
 .res .th img{width:100%;height:100%;object-fit:cover;display:block}
-.res .th.cover::after{display:none}
-.res b{display:block;font:400 19px/1.2 var(--serif);font-weight:400;color:var(--ink)}
+.res .th.res b{display:block;font:400 19px/1.2 var(--serif);font-weight:400;color:var(--ink)}
 .res small{display:block;font:500 11.5px var(--mono);color:var(--ink3);margin-top:3px}
 .res mark{background:none;color:var(--ink);text-decoration:underline;text-decoration-color:var(--peach);text-underline-offset:3px}
 .res .act{margin-left:auto;font:500 11px var(--mono);color:var(--ink3);opacity:0;white-space:nowrap;transition:opacity var(--t-color) var(--fluid)}
@@ -255,8 +239,7 @@ a.chip:hover{background:var(--glass2);color:var(--ink)}
 .byline span{font-size:14px;color:var(--ink2)}
 .me{color:var(--ink);transition:text-decoration-color var(--t-color) var(--fluid);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px}
 .me:hover{text-decoration-color:var(--ink3)}
-.art-cover{max-width:1180px;margin:20px auto 0;height:520px;border-radius:var(--r-panel)}
-.art-cover.has-img{height:auto;aspect-ratio:16/9}
+.art-cover{max-width:1180px;margin:20px auto 0;aspect-ratio:16/9;border-radius:var(--r-panel)}
 .art{display:grid;grid-template-columns:1fr minmax(0,680px) 1fr;gap:48px;margin-top:80px}
 .toc{position:sticky;top:110px;align-self:start;justify-self:end;width:236px;font-size:13.5px}
 .toc b{display:block;font:500 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:0 0 14px 20px}
@@ -391,7 +374,6 @@ main:focus{outline:none}
 .toast button:not(.primary):hover{color:var(--ink);background:var(--glass-hi)}
 .next{max-width:1180px;margin:120px auto 0}
 .next .sec{margin-top:0}
-.grid.three .card .cover{height:180px}
 
 /* topic page */
 .cat-head{padding:120px 0 0}
@@ -437,7 +419,7 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
   body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
 @media (max-width:980px){
-  .featured{grid-template-columns:1fr}.featured .cover{min-height:260px}
+  .featured{grid-template-columns:1fr}
   .grid .card,.grid:not(.three) .card:nth-child(n){grid-column:span 3}
   .art{grid-template-columns:minmax(0,1fr);margin-top:56px}.art > div:empty,.toc{display:none}
   .hero-foot,.cat-head .row{flex-direction:column;align-items:flex-start}
@@ -445,11 +427,10 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
 @media (max-width:640px){
   .wrap{padding:0 18px}
   .grid .card,.grid:not(.three) .card:nth-child(n){grid-column:span 6}
-  .grid:not(.three) .card:nth-child(n) .cover{height:190px}
   .grid:not(.three) .card:nth-child(n) h3{font-size:28px}
   .hero{padding-top:80px}
   .art-head{padding-top:70px}
-  .art-cover{height:240px;border-radius:28px}
+  .art-cover{border-radius:28px}
   .prose{font-size:17.5px}
   .prose pre,.prose figure{margin:24px -8px}
   .stats{display:none}
@@ -462,9 +443,6 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
   @view-transition{navigation:none}
 }
 
-/* a post's own image keeps its 16:9 everywhere (after the size rules above, phones included) */
-.grid .card .cover.has-img,.grid.three .card .cover.has-img,.card .cover.has-img,.art-cover.has-img{height:auto;aspect-ratio:16/9}
-.featured .cover.has-img{min-height:0;aspect-ratio:16/9}
 
 /* ── the text caret only where you type, the I-beam only over text meant to be read (a rule for every page) ── */
 body{caret-color:transparent}

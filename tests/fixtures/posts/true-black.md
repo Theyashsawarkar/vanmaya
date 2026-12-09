@@ -3,6 +3,7 @@ title = "True black is a palette, not a colour"
 summary = "A made-up summary for the demo store, two lines long so the cards wrap like real ones."
 date = 2026-11-26
 category = "mobile"
+cover = "true-black.png"
 tool = "Vāgdevī"
 
 +++

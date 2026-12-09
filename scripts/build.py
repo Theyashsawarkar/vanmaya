@@ -267,6 +267,11 @@ def load_posts(folder, cats):
             if name.endswith(".md"):
                 p = parse_post(os.path.join(folder, name), cats)
                 if not p["draft"]:
+                    # every published post shows its real cover: never a blurred stand-in
+                    if not p["cover"]:
+                        raise PostError(f"{name}: a published post needs a cover (cover = \"<file>\" in posts/media/)")
+                    if not os.path.isfile(os.path.join(folder, "media", p["cover"])):
+                        raise PostError(f"{name}: its cover media/{p['cover']} is missing")
                     posts.append(p)
     posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
     return posts
@@ -306,13 +311,9 @@ class Site:
 
     # pieces
     def cover(self, p, cls="cover"):
-        style = f"view-transition-name:c-{p['slug']}"
-        if p["cover"]:
-            style = f"background-image:url(/media/{esc(p['cover'])});" + style
-        tool = f'<span class="tooltag">{esc(p["tool"])}</span>' if p["tool"] else ""
-        img = " has-img" if p["cover"] else ""
-        return (f'<div class="{cls} art-{p["category"]}{img}" style="{style}">{tool}'
-                f'<span class="glyph glass">{icon(p["category"])}</span></div>')
+        """The post's own cover image (load_posts makes sure there is one)."""
+        style = f"background-image:url(/media/{esc(p['cover'])});view-transition-name:c-{p['slug']}"
+        return f'<div class="{cls}" style="{style}" role="img" aria-label="{esc(p["title"])}"></div>'
 
     def meta_row(self, p, long=False):
         mins = f'{p["minutes"]} min read' if long else f'{p["minutes"]} min'
@@ -518,7 +519,7 @@ class Site:
     def index_json(self):
         return json.dumps([{"s": p["slug"], "t": p["title"], "d": p["summary"], "c": p["category"],
                             "ct": self.cats[p["category"]]["title"], "o": p["tool"], "g": p["tags"], "date": str(p["date"]),
-                            "m": p["minutes"], **({"i": f"{self.base}/media/{p['cover']}"} if p["cover"] else {})}
+                            "m": p["minutes"], "i": f"/media/{p['cover']}"}
                            for p in self.posts], ensure_ascii=False, separators=(",", ":"))
 
     def feed(self):
