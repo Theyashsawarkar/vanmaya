@@ -412,8 +412,10 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
 @media (max-width:640px){
   nav.dock{padding:5px;gap:0}
   nav .sep{margin:0 3px}
-  .tabs a,.tabs a.on,.tabs a:hover{padding:0 10px;gap:0}
-  .tabs a .lb{display:none}
+  /* every state hugs the icon evenly: a tap leaves :hover (and .hot) stuck on touch screens, and those must not
+     reopen the name or its padding; the names stay for screen readers */
+  nav.dock .tabs a,nav.dock .tabs a.on,nav.dock .tabs a.hot,nav.dock:not(.js-hot) .tabs a:hover,nav.dock .tabs a:focus-visible{padding:0 10px;gap:0}
+  nav.dock .tabs a .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   nav .mark,.icon-btn{width:42px;height:42px}
   .tabs a{height:42px}
   body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
