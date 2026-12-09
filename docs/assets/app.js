@@ -169,22 +169,9 @@
   // to the item you point at, in its colour, and fits it (and its name, as it opens). A critically damped spring moves
   // it in small fixed steps, so it glides the same at any frame rate and bends toward a new item instead of restarting;
   // it stretches a little along its path, like a drop.
-  function glide(host, items, { pill = (el) => el, colour = () => "#f4f4f2", skip = () => false, name = null } = {}) {
+  function glide(host, items, { pill = (el) => el, colour = () => "#f4f4f2", skip = () => false } = {}) {
     if (!host || !items.length || reduce || !finePointer) return;
     const lens = document.createElement("span"); lens.className = "glide-lens"; lens.setAttribute("aria-hidden", "true"); host.append(lens);
-    // the name of what you point at, in a glass tag above the host that follows the lens (nothing grows, nothing shifts)
-    const tag = name ? Object.assign(document.createElement("span"), { className: "dock-tag", innerHTML: '<span class="tx"></span>' }) : null;
-    if (tag) { tag.setAttribute("aria-hidden", "true"); host.append(tag); }
-    let tagText = "", swapT = 0;
-    const showTag = (el) => {
-      if (!tag) return;
-      const t = name(el);
-      if (!t) { tag.classList.remove("on"); return; }
-      if (!tag.classList.contains("on") || !tagText) { tag.firstChild.textContent = tagText = t; tag.classList.add("on"); return; }
-      if (t === tagText) return;
-      tagText = t; clearTimeout(swapT); tag.classList.add("swap");
-      swapT = setTimeout(() => { tag.firstChild.textContent = tagText; tag.classList.remove("swap"); }, 220);
-    };
     const W = 2 * Math.PI;   // settles in about a second
     const at = (el) => { const h = host.getBoundingClientRect(), r = pill(el).getBoundingClientRect();
       return { x: r.left - h.left - host.clientLeft, y: r.top - h.top - host.clientTop, w: r.width, h: r.height }; };
@@ -199,7 +186,6 @@
       const sx = Math.min(22, Math.abs(v.x) * 0.045), sy = Math.min(22, Math.abs(v.y) * 0.045);   // the stretch along the path
       lens.style.transform = `translate(${(p.x - sx / 2).toFixed(2)}px,${(p.y - sy / 2).toFixed(2)}px)`;
       lens.style.width = (p.w + sx).toFixed(2) + "px"; lens.style.height = (p.h + sy).toFixed(2) + "px";
-      if (tag && tag.classList.contains("on")) tag.style.transform = `translateX(${(p.x + p.w / 2 - tag.offsetWidth / 2).toFixed(2)}px)`;
       const still = !cur || Object.values(v).every((x) => Math.abs(x) < 0.5);
       raf = live || !still ? requestAnimationFrame(step) : 0;
     };
@@ -215,19 +201,15 @@
       cur = el; live = true; host.classList.add("gliding"); lens.style.setProperty("--lc", colour(el));
       if (!raf) { last = 0; raf = requestAnimationFrame(step); }
       items.forEach((i) => i.classList.toggle("hot", i === el));
-      showTag(el);
     };
     host.addEventListener("pointermove", (e) => { const el = items.find((i) => i.contains(e.target)); if (el && (el !== cur || !host.classList.contains("gliding")) && !skip(el)) pick(el); });
     host.addEventListener("pointerleave", () => {
-      host.classList.remove("gliding"); items.forEach((i) => i.classList.remove("hot")); tag && tag.classList.remove("on");
+      host.classList.remove("gliding"); items.forEach((i) => i.classList.remove("hot"));
       idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while a name closes and the lens fades
     });
   }
   const navEl = $("nav.dock");
-  if (navEl) glide(navEl, $$(".mark, .tabs:not(.pill-ink) a, .icon-btn", navEl), {
-    // the current page already shows its name; the others float theirs above the bar
-    name: (el) => el.classList.contains("on") ? null : el.classList.contains("mark") ? "All posts" : el.classList.contains("icon-btn") ? "Search" : ($(".lb .t", el) || el).textContent.trim(),
-  });
+  if (navEl) glide(navEl, $$(".mark, .tabs:not(.pill-ink) a, .icon-btn", navEl));
 
   /* ── the nav's near-white pill: it sits on the page you're on, and travels to the next one when you move. It carries
      a dark copy of the tab row inside it, so whatever passes under it reads dark and nothing vanishes on white. ── */

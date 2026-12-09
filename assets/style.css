@@ -73,10 +73,10 @@ nav .mark.on{box-shadow:inset 0 0 0 1.5px rgba(244,244,242,.55)}
 .tabs a .ic svg{width:18px;height:18px;display:block}
 .tabs a .lb{display:grid;grid-template-columns:0fr;transition:grid-template-columns var(--t) var(--fluid) .14s}
 .tabs a .lb .t{min-width:0;overflow:hidden;opacity:0;transition:opacity var(--t-color) var(--fluid) .14s}
-.tabs a.on{gap:9px;padding:0 18px 0 15px;color:var(--ink)}
-.tabs a:hover,.tabs a:focus-visible{color:var(--ink)}
-.tabs a.on .lb{grid-template-columns:1fr}
-.tabs a.on .lb .t{opacity:1}
+.tabs a.on,.tabs a.hot,nav.dock:not(.js-hot) .tabs a:hover,.tabs a:focus-visible{gap:9px;padding:0 18px 0 15px;color:var(--ink)}
+.tabs a.on .lb,.tabs a.hot .lb,nav.dock:not(.js-hot) .tabs a:hover .lb,.tabs a:focus-visible .lb{grid-template-columns:1fr}
+.tabs a.on .lb .t,.tabs a.hot .lb .t,nav.dock:not(.js-hot) .tabs a:hover .lb .t,.tabs a:focus-visible .lb .t{opacity:1}
+.tabs a.hot,.tabs a.hot .lb,.tabs a.hot .lb .t,.tabs a:hover,.tabs a:hover .lb,.tabs a:hover .lb .t{transition-delay:.2s}
 .tabs a.on,.tabs a.on .lb,.tabs a.on .lb .t{transition-delay:0s}
 .tabs a.on{color:#000}
 .tabs .ind{position:absolute;inset:0;border-radius:999px;background:#f4f4f2;z-index:-1;view-transition-name:nav-pill;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 18px -6px rgba(0,0,0,.6)}
@@ -322,14 +322,6 @@ a.chip:hover{background:var(--glass2);color:var(--ink)}
 .gliding > .glide-lens{opacity:1}
 .fab .glide-lens{z-index:5}
 nav.dock .glide-lens{z-index:-1;--lc:#f4f4f2}
-/* the name of the tab you point at floats above the bar in a small glass tag that follows the lens; hovering never
-   widens a tab, so the bar keeps its width and the current page's capsule stays exactly where it is */
-.dock-tag{position:absolute;left:0;bottom:calc(100% + 12px);padding:9px 15px;border-radius:999px;white-space:nowrap;font:500 13px/1 var(--sans);color:var(--ink);pointer-events:none;
-  opacity:0;translate:0 6px;background:rgba(30,31,36,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 30px -12px rgba(0,0,0,.9);transition:opacity .7s var(--fluid),translate .9s var(--fluid);z-index:3}
-.dock-tag.on{opacity:1;translate:0 0}
-.dock-tag .tx{display:inline-block;transition:opacity .4s var(--fluid),filter .4s var(--fluid)}
-.dock-tag.swap .tx{opacity:0;filter:blur(3px)}
 
 /* the travelling pill (app.js) replaces each tab's own pill once the script runs */
 nav.dock .dock-pill{position:absolute;left:0;top:0;width:0;height:44px;border-radius:999px;background:#f4f4f2;z-index:2;pointer-events:none;overflow:hidden;
