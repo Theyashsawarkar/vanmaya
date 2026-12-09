@@ -9,7 +9,7 @@ author = "Yash Sawarkar"
 author_url = "https://theyashsawarkar.dev/"
 description = "Notes from building my own desktop, tools and agents: the problem, how it was solved, the code and the numbers."
 github = "https://github.com/Theyashsawarkar"
-linkedin = "https://www.linkedin.com/in/yash-sawarkar-2b6890396/"
+linkedin = "https://www.linkedin.com/in/theyashsawarkar/"
 x = "https://x.com/theyashsawarkar"
 # The likes Worker (worker/). Empty: likes stay in each reader's browser, no counts are shown.
 likes_api = "https://likes.theyashsawarkar.dev"
