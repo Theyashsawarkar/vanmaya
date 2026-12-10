@@ -2,6 +2,114 @@
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel><title>Yash Sawarkar · Blog</title><link>https://blogs.theyashsawarkar.dev/</link><description>Notes from building my own desktop, tools and agents: the problem, how it was solved, the code and the numbers.</description>
 <language>en</language><atom:link href="https://blogs.theyashsawarkar.dev/feed.xml" rel="self" type="application/rss+xml"/>
+  <item><title>Merge to live in 8 minutes, not 40: the test database that kept crashing our CI</title><link>https://blogs.theyashsawarkar.dev/p/merge-to-live-in-8-minutes-not-40/</link><guid>https://blogs.theyashsawarkar.dev/p/merge-to-live-in-8-minutes-not-40/</guid>
+    <pubDate>Thu, 10 Dec 2026 09:00:00 +0530</pubDate>
+    <category>Backend &amp; infra</category><description>One line in a Vitest setup made 236 MongoDB databases and crashed our CI. Fixing it, then running tests and the image build side by side, made merge to live 5x faster.</description>
+    <content:encoded><![CDATA[<p>🐢 For a while, the CI for a video platform's backend was the slowest part of shipping anything. A merge took about 40 minutes to go live: 39 to 42 minutes on development, 41.5 on production. It also failed on its own. Two of the last four development runs went red without a real bug behind them.</p>
+<p>On 10 December I measured it again on real merges, on both development and production. Merge to live is now 7.9 minutes on development and 9.2 on production. A run uses 18 to 20 GitHub Actions minutes instead of 40 to 43. And the random failures are gone.</p>
+<p>Most of that came from one line in the test setup. Here's how it went.</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>The Lint &amp; Test job alone took 33 to 81 minutes. When it failed, it failed late, after 60 or 81 minutes, and the log was 5,000 lines of verbose output.</p>
+<p>The pattern showed up once I found where a failing run turned. About 12 minutes in, the in-memory mongod the tests ran against hit an internal error and was killed with SIGKILL. After that, every remaining test file failed with <code>ECONNREFUSED</code>, and each one first waited out a 180-second hook timeout. In the worst run, 128 files failed and the job took 81 minutes.</p>
+<p>So the tests weren't flaky. The database was dying. The question was why.</p>
+<h2 id="the-cause-a-database-per-test-file">The cause: a database per test file</h2>
+<p>The test setup gave each worker its own database:</p>
+<pre class="glass"><span class="lang">js</span><button class="copy" type="button">Copy</button><code><span class="c1">// test setup, before</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dbName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`test-worker-</span><span class="si">${</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">VITEST_WORKER_ID</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span></code></pre>
+<p>It looks like one database per worker, but it isn't. Vitest gives every test file a new <code>VITEST_WORKER_ID</code>. So a full run of 236 files created about 236 databases. Each one had every model's ~90 collections and their indexes, and none was ever dropped. That's tens of thousands of WiredTiger files on one in-memory mongod. It got slower and slower until it fell over.</p>
+<p>There was a second cost on top. After each of the ~4,000 tests, every collection was wiped and ~430 RBAC permissions were inserted again.</p>
+<h2 id="the-fix-a-database-per-worker-slot">The fix: a database per worker slot</h2>
+<p>Vitest has a second variable, <code>VITEST_POOL_ID</code>. It runs from 1 to the number of workers, and it gets reused: the slot stays the same while files pass through it.</p>
+<pre class="glass"><span class="lang">js</span><button class="copy" type="button">Copy</button><code><span class="c1">// test setup, after</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dbName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`test-worker-</span><span class="si">${</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">VITEST_POOL_ID</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span></code></pre>
+<p>Now a run uses a handful of databases, <code>test-worker-1</code> to <code>N</code>, wiped before each file. mongod stays small.</p>
+<p>I changed the cleanup too. Each test now wipes only the collections it wrote to, not all ~90 of them, and puts the RBAC data back only when it touched the permissions or roles. Nobody has to keep a list of what a test writes: the MongoDB driver already reports every command it sends, once the connection is opened with <code>monitorCommands: true</code>. Trimmed, the setup looks like this:</p>
+<pre class="glass"><span class="lang">js</span><button class="copy" type="button">Copy</button><code><span class="kd">const</span><span class="w"> </span><span class="nx">WRITES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">([</span><span class="s2">"insert"</span><span class="p">,</span><span class="w"> </span><span class="s2">"update"</span><span class="p">,</span><span class="w"> </span><span class="s2">"delete"</span><span class="p">,</span><span class="w"> </span><span class="s2">"findAndModify"</span><span class="p">]);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dirty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">();</span>
+
+<span class="k">await</span><span class="w"> </span><span class="nx">mongoose</span><span class="p">.</span><span class="nx">connect</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">base</span><span class="si">}</span><span class="sb">test-worker-</span><span class="si">${</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">VITEST_POOL_ID</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">monitorCommands</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+
+<span class="nx">mongoose</span><span class="p">.</span><span class="nx">connection</span><span class="p">.</span><span class="nx">getClient</span><span class="p">().</span><span class="nx">on</span><span class="p">(</span><span class="s2">"commandStarted"</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">commandName</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">WRITES</span><span class="p">.</span><span class="nx">has</span><span class="p">(</span><span class="nx">name</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"drop"</span><span class="p">)</span><span class="w"> </span><span class="nx">dirty</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">command</span><span class="p">[</span><span class="nx">name</span><span class="p">]);</span><span class="w">   </span><span class="c1">// the collection it wrote to</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">name</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"dropDatabase"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"bulkWrite"</span><span class="p">)</span><span class="w"> </span><span class="nx">dirty</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="s2">"*"</span><span class="p">);</span><span class="w">  </span><span class="c1">// too wide to track: wipe all</span>
+<span class="p">});</span>
+
+<span class="nx">afterEach</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dirty</span><span class="p">.</span><span class="nx">has</span><span class="p">(</span><span class="s2">"*"</span><span class="p">);</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">values</span><span class="p">(</span><span class="nx">mongoose</span><span class="p">.</span><span class="nx">connection</span><span class="p">.</span><span class="nx">collections</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">all</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">dirty</span><span class="p">.</span><span class="nx">has</span><span class="p">(</span><span class="nx">c</span><span class="p">.</span><span class="nx">collectionName</span><span class="p">))</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">deleteMany</span><span class="p">({});</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="nx">dirty</span><span class="p">.</span><span class="nx">clear</span><span class="p">();</span>
+<span class="p">});</span></code></pre>
+<p>An aggregation that ends in <code>$out</code> or <code>$merge</code> writes somewhere else, so it marks everything dirty too, rather than guessing its target.</p>
+<p>The next run passed all 236 of 236 files. On one runner the test job took 9 minutes, down from 35.</p>
+<h2 id="where-the-rest-of-the-time-went">Where the rest of the time went</h2>
+<p>With stable tests, a whole run took about 15 minutes: tests 9, image 3.7, deploy 1.3. Two things stood out:</p>
+<ul><li>🔗 The Docker image was only built after the tests passed, but the two don't depend on each other.</li><li>🐌 The image was built for arm64 and amd64, and the arm64 build ran on an x86 runner under QEMU emulation, the slowest part of the job. Both servers are AWS Graviton, so nothing used the amd64 image.</li></ul>
+<h2 id="the-new-pipeline">The new pipeline</h2>
+<p>The tests now run in 2 parallel shards. The image builds at the same time, for arm64 only. Deploy waits for both. Trimmed and made generic, the workflow looks like this:</p>
+<pre class="glass"><span class="lang">yaml</span><button class="copy" type="button">Copy</button><code><span class="nt">jobs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">test</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">timeout-minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
+<span class="w">    </span><span class="nt">strategy</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">matrix</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">shard</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">      </span><span class="c1"># checkout, install...</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pnpm vitest run --shard=${{ matrix.shard }}/2</span>
+
+<span class="w">  </span><span class="nt">image</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># no "needs: test": builds alongside the tests</span>
+<span class="w">    </span><span class="nt">timeout-minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span>
+<span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">      </span><span class="c1"># build linux/arm64 only, push as pending-&lt;sha&gt;</span>
+
+<span class="w">  </span><span class="nt">promote</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">needs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">test</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">image</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="c1"># all tests passed: tag &lt;sha&gt; + &lt;branch&gt;-stable</span>
+<span class="w">    </span><span class="c1"># anything failed: delete pending-&lt;sha&gt;</span>
+
+<span class="w">  </span><span class="nt">deploy</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">needs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">promote</span>
+<span class="w">    </span><span class="nt">timeout-minutes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">20</span></code></pre>
+<p>Each shard takes about 6 to 7 minutes. Sharding adds one more setup and install, so it costs a little in billed minutes. A run still uses less than half of what it did before.</p>
+<h2 id="only-tested-images-ship">Only tested images ship</h2>
+<p>Building the image before the tests finish creates a new risk: an image of a commit with failing tests could reach the registry and get deployed. So the build pushes the image to ECR under a tag nobody deploys:</p>
+<pre class="glass"><span class="lang">text</span><button class="copy" type="button">Copy</button><code>pending-&lt;sha&gt;      pushed while the tests run
+&lt;sha&gt;              added only when every test passes
+&lt;branch&gt;-stable    added only when every test passes</code></pre>
+<p>If any test fails, the pending image is deleted. For leftovers (a cancelled run, a crashed job), an ECR lifecycle rule expires anything tagged <code>pending-</code> after a day:</p>
+<pre class="glass"><span class="lang">json</span><button class="copy" type="button">Copy</button><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"rules"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">    </span><span class="nt">"rulePriority"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expire untested images"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"selection"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"tagStatus"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tagged"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"tagPrefixList"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"pending-"</span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"countType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sinceImagePushed"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"countUnit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"days"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"countNumber"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"action"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"expire"</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}]</span>
+<span class="p">}</span></code></pre>
+<p>To be honest about what's verified: on both environments the deployed build matches its tested <code>&lt;sha&gt;</code> image, health checks pass, and no untested images are left. I tested the delete path against ECR by hand. A pending tag is removed, a tag that was never pushed is ignored, and only <code>pending-</code> tags can be deleted. A real failing run hasn't come through yet.</p>
+<h2 id="failing-fast">Failing fast</h2>
+<p>The old pipeline's worst habit was failing slowly. A dead database meant 70 more minutes of failures. Now:</p>
+<ul><li>⏱️ Every job has a time limit: tests 25 minutes, image 20, deploy 20. Without one, GitHub lets a job run for 6 hours, so a stuck run could burn hours of paid minutes.</li><li>🛑 If the test database dies, the run stops right away and says why.</li><li>📌 Failed tests show up as annotations on the GitHub run, and a test report is kept, so nobody has to scroll a 5,000-line log.</li></ul>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>pnpm<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>--shard<span class="o">=</span><span class="m">1</span>/2<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--reporter<span class="o">=</span>default<span class="w"> </span>--reporter<span class="o">=</span>github-actions<span class="w"> </span>--reporter<span class="o">=</span>junit<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--outputFile.junit<span class="o">=</span>reports/junit-1.xml</code></pre>
+<p>The JUnit file is uploaded only when something fails.</p>
+<p>Two smaller fixes went in with these. The development deploy now retries for about 10 minutes when AWS has no spare server capacity, where before it just failed. And the actions moved from the deprecated Node 20 to their Node 24 releases.</p>
+<h2 id="what-changed">What changed</h2>
+<p>Measured on real merges, 9 December (before) and 10 December (now). Time spent waiting for GitHub to start the run isn't counted.</p>
+<ul><li>🚀 Merge to live, development: 39–42 min → 7.9 min (5x faster).</li><li>🚀 Merge to live, production: 41.5 min → 9.2 min (4.5x faster).</li><li>🧪 Tests: 35 min → about 6, on 2 shards.</li><li>💸 GitHub Actions minutes per run: 40–43 → 18–20.</li><li>✅ Runs failing on their own: 2 of the last 4 → 0.</li></ul>
+<p>The minutes matter more than they sound. CI here had already been stopped once by a spending limit.</p>
+<h2 id="what-i-took-from-it">What I took from it</h2>
+<blockquote><p>When tests fail "randomly", look at what they share.</p></blockquote>
+<p>None of the failing tests had a bug. They all ran against one database that a single environment variable was slowly filling up. Fixing that one line made the tests reliable. Everything after it, like the shards, the parallel build and the pending tags, was easier because I could trust a red run again.</p>]]></content:encoded></item>
   <item><title>When a panel&#x27;s first frame comes late: keeping the keyboard in vyom</title><link>https://blogs.theyashsawarkar.dev/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/</link><guid>https://blogs.theyashsawarkar.dev/p/when-a-panels-first-frame-comes-late-keeping-the-keyboard/</guid>
     <pubDate>Tue, 08 Dec 2026 09:00:00 +0530</pubDate>
     <category>Linux desktop</category><description>vyom v0.13.1 fixes panels that opened lit but sent your keys to the window behind. The timing now starts when the panel&#x27;s frame is painted, not when vyom asks for the change.</description>
