@@ -120,6 +120,25 @@ class Site(unittest.TestCase):
                 post = next(p for p in json.load(f) if p["s"] == "never-post-twice")
             self.assertEqual(post["g"], ["social", "reliability"])
 
+    def test_index_json_covers_resolve_on_the_blog(self):
+        # index.json is read by other sites (the portfolio's Blog page): each cover `i` is a path on the blog,
+        # and resolved against the blog's own address it must be a file this build wrote.
+        from urllib.parse import urljoin, urlsplit
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "docs")
+            build.build(out, FIX)
+            with open(os.path.join(ROOT, "blog.toml"), "rb") as f:
+                base = "https://" + tomllib.load(f)["domain"] + "/"
+            with open(os.path.join(out, "index.json")) as f:
+                posts = json.load(f)
+            self.assertTrue(posts)
+            for p in posts:
+                self.assertIn("i", p, p["s"])
+                url = urlsplit(urljoin(base, p["i"]))
+                self.assertEqual(url.netloc, urlsplit(base).netloc, p["i"])
+                self.assertTrue(url.path.startswith("/media/"), p["i"])
+                self.assertTrue(os.path.isfile(os.path.join(out, url.path.lstrip("/"))), f"{p['i']} is not in the build")
+
     def test_empty_blog_has_an_empty_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             build.build(os.path.join(tmp, "docs"), os.path.join(tmp, "none"))
