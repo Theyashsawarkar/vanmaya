@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Scheduled posts.** A post dated after today (India time; `timezone` in blog.toml) is built at its own address with `noindex`, so posts scheduled on X and LinkedIn can link it, and is listed (home, its topic, search, RSS, sitemap, Read next) from its day. The deploy builds for today before uploading, and runs every day at 00:05 and 07:00 India time, so each day's post is listed without the laptop. `VANMAYA_TODAY` fixes the day in tests.
 - index.json's cover (`i`) is a path on the blog (`/media/<file>`), not a full URL: a site that reads the index (the portfolio's Blog page) resolves it against https://blogs.theyashsawarkar.dev. A test now checks every `i`, resolved that way, is a file the build wrote. (The portfolio copied it as is and its thumbnails 404'd; fixed there.)
 - Fix: on a phone the nav's white pill hugs the icon of the page you're on, evenly on both sides. A tap left the tab "hovered", and the desktop hover padding (wider on the right) won over the phone's; every state now keeps the phone padding. The tab names stay for screen readers instead of being removed.
 - Every post shows its real cover, never a blurred stand-in: a published post must name a `cover` in posts/media/ (the build stops if it's missing or the file isn't there; a draft may wait). The per-topic blurred gradients, their glyphs and the search fallbacks are gone, and every cover keeps its whole image at 16:9. The test posts have made-up covers of their own.

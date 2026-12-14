@@ -92,6 +92,11 @@ class Posts(unittest.TestCase):
         self.assertEqual([p["date"] for p in posts], sorted((p["date"] for p in posts), reverse=True))
 
 
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 class Site(unittest.TestCase):
     def test_builds_every_page(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -138,6 +143,37 @@ class Site(unittest.TestCase):
                 self.assertEqual(url.netloc, urlsplit(base).netloc, p["i"])
                 self.assertTrue(url.path.startswith("/media/"), p["i"])
                 self.assertTrue(os.path.isfile(os.path.join(out, url.path.lstrip("/"))), f"{p['i']} is not in the build")
+
+    def test_a_post_dated_ahead_has_its_page_but_is_listed_from_its_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            posts = os.path.join(tmp, "posts")
+            os.makedirs(os.path.join(posts, "media"))
+            for slug, day in (("made-up-old", "2026-12-01"), ("made-up-ahead", "2026-12-20")):
+                with open(os.path.join(posts, "media", slug + ".png"), "wb") as f:
+                    f.write(b"\x89PNG made up")
+                with open(os.path.join(posts, slug + ".md"), "w") as f:
+                    f.write(f'+++\ntitle = "{slug}"\nsummary = "A made-up post."\ndate = {day}\ncategory = "backend"\n'
+                            f'cover = "{slug}.png"\n+++\nBody.\n')
+            out = os.path.join(tmp, "docs")
+            old = os.environ.get("VANMAYA_TODAY")
+            try:
+                os.environ["VANMAYA_TODAY"] = "2026-12-14"
+                build.build(out, posts)
+                page = read(os.path.join(out, "p/made-up-ahead/index.html"))
+                self.assertIn('<meta name="robots" content="noindex">', page, "its link works, search engines wait")
+                for rel in ("index.html", "feed.xml", "sitemap.xml", "index.json", "c/backend/index.html",
+                            "p/made-up-old/index.html"):
+                    self.assertNotIn("made-up-ahead", read(os.path.join(out, rel)), rel)
+                os.environ["VANMAYA_TODAY"] = "2026-12-20"   # its day: listed everywhere, indexable
+                build.build(out, posts)
+                self.assertIn("made-up-ahead", read(os.path.join(out, "index.html")))
+                self.assertIn("made-up-ahead", read(os.path.join(out, "feed.xml")))
+                self.assertNotIn("noindex", read(os.path.join(out, "p/made-up-ahead/index.html")))
+            finally:
+                if old is None:
+                    os.environ.pop("VANMAYA_TODAY", None)
+                else:
+                    os.environ["VANMAYA_TODAY"] = old
 
     def test_empty_blog_has_an_empty_state(self):
         with tempfile.TemporaryDirectory() as tmp:

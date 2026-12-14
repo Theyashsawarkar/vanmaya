@@ -1,11 +1,18 @@
 # Publishes docs/ to the sites on AWS (S3 + CloudFront), at the host in docs/CNAME.
 # The AWS role, bucket and distribution come from this repo's Actions variables
 # AWS_SITES_ROLE, SITES_BUCKET and SITES_DISTRIBUTION (no keys: GitHub OIDC).
+# It builds for today (India time) first: a post dated ahead is already at its own address (the posts
+# scheduled on X and LinkedIn link it) and is listed on the home page, its topic, search and RSS from its
+# day. The daily runs list each day's post without the laptop (GitHub can start them late; the pages are
+# up long before, so nothing links a missing page).
 name: site
 on:
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/site-aws.yml"]
+    paths: ["docs/**", "posts/**", "scripts/build.py", "blog.toml", "assets/**", ".github/workflows/site-aws.yml"]
+  schedule:
+    - cron: "35 18 * * *"   # 00:05 India time: the day's post is listed
+    - cron: "30 1 * * *"    # 07:00 India time: again, in case the first run was skipped
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Build for today (India time)
+        run: |
+          pip install --quiet pygments==2.21.0   # the same highlighting as the committed docs/
+          python3 scripts/build.py
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_SITES_ROLE }}
