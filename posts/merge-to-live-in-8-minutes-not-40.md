@@ -7,9 +7,7 @@ cover = "merge-to-live-in-8-minutes-not-40.png"
 +++
 🐢 For a while, the CI for a video platform's backend was the slowest part of shipping anything. A merge took about 40 minutes to go live: 39 to 42 minutes on development, 41.5 on production. It also failed on its own. Two of the last four development runs went red without a real bug behind them.
 
-On 10 December I measured it again on real merges, on both development and production. Merge to live is now 7.9 minutes on development and 9.2 on production. A run uses 18 to 20 GitHub Actions minutes instead of 40 to 43. And the random failures are gone.
-
-Most of that came from one line in the test setup. Here's how it went.
+So I went through the failing runs to see what they had in common.
 
 ## The symptom
 
@@ -72,10 +70,7 @@ The next run passed all 236 of 236 files. On one runner the test job took 9 minu
 
 ## Where the rest of the time went
 
-With stable tests, a whole run took about 15 minutes: tests 9, image 3.7, deploy 1.3. Two things stood out:
-
-- 🔗 The Docker image was only built after the tests passed, but the two don't depend on each other.
-- 🐌 The image was built for arm64 and amd64, and the arm64 build ran on an x86 runner under QEMU emulation, the slowest part of the job. Both servers are AWS Graviton, so nothing used the amd64 image.
+With stable tests, a whole run took about 15 minutes: tests 9, image 3.7, deploy 1.3. Two things stood out. The Docker image was only built after the tests passed, but the two don't depend on each other. And the image was built for arm64 and amd64, with the arm64 build running on an x86 runner under QEMU emulation, the slowest part of the job. Both servers are AWS Graviton, so nothing used the amd64 image.
 
 ## The new pipeline
 
@@ -143,11 +138,7 @@ To be honest about what's verified: on both environments the deployed build matc
 
 ## Failing fast
 
-The old pipeline's worst habit was failing slowly. A dead database meant 70 more minutes of failures. Now:
-
-- ⏱️ Every job has a time limit: tests 25 minutes, image 20, deploy 20. Without one, GitHub lets a job run for 6 hours, so a stuck run could burn hours of paid minutes.
-- 🛑 If the test database dies, the run stops right away and says why.
-- 📌 Failed tests show up as annotations on the GitHub run, and a test report is kept, so nobody has to scroll a 5,000-line log.
+The old pipeline's worst habit was failing slowly. A dead database meant 70 more minutes of failures. Now every job has a time limit: tests 25 minutes, image 20, deploy 20. Without one, GitHub lets a job run for 6 hours, so a stuck run could burn hours of paid minutes. If the test database dies, the run stops right away and says why. And failed tests show up as annotations on the GitHub run, with a test report kept, so nobody has to scroll a 5,000-line log:
 
 ```sh
 pnpm exec vitest run --shard=1/2 \
@@ -161,13 +152,9 @@ Two smaller fixes went in with these. The development deploy now retries for abo
 
 ## What changed
 
-Measured on real merges, 9 December (before) and 10 December (now). Time spent waiting for GitHub to start the run isn't counted.
+I measured it on real merges, on both development and production: 9 December for before, 10 December for now. Time spent waiting for GitHub to start the run isn't counted.
 
-- 🚀 Merge to live, development: 39–42 min → 7.9 min (5x faster).
-- 🚀 Merge to live, production: 41.5 min → 9.2 min (4.5x faster).
-- 🧪 Tests: 35 min → about 6, on 2 shards.
-- 💸 GitHub Actions minutes per run: 40–43 → 18–20.
-- ✅ Runs failing on their own: 2 of the last 4 → 0.
+Merge to live on development went from 39–42 minutes to 7.9, 5x faster. On production it went from 41.5 minutes to 9.2, 4.5x faster. The tests take about 6 minutes on 2 shards, down from 35. A run uses 18 to 20 GitHub Actions minutes instead of 40 to 43. And the runs that failed on their own, 2 of the last 4, are down to 0.
 
 The minutes matter more than they sound. CI here had already been stopped once by a spending limit.
 

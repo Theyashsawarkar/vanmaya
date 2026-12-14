@@ -6,8 +6,7 @@
     <pubDate>Thu, 10 Dec 2026 09:00:00 +0530</pubDate>
     <category>Backend &amp; infra</category><description>One line in a Vitest setup made 236 MongoDB databases and crashed our CI. Fixing it, then running tests and the image build side by side, made merge to live 5x faster.</description>
     <content:encoded><![CDATA[<p>🐢 For a while, the CI for a video platform's backend was the slowest part of shipping anything. A merge took about 40 minutes to go live: 39 to 42 minutes on development, 41.5 on production. It also failed on its own. Two of the last four development runs went red without a real bug behind them.</p>
-<p>On 10 December I measured it again on real merges, on both development and production. Merge to live is now 7.9 minutes on development and 9.2 on production. A run uses 18 to 20 GitHub Actions minutes instead of 40 to 43. And the random failures are gone.</p>
-<p>Most of that came from one line in the test setup. Here's how it went.</p>
+<p>So I went through the failing runs to see what they had in common.</p>
 <h2 id="the-symptom">The symptom</h2>
 <p>The Lint &amp; Test job alone took 33 to 81 minutes. When it failed, it failed late, after 60 or 81 minutes, and the log was 5,000 lines of verbose output.</p>
 <p>The pattern showed up once I found where a failing run turned. About 12 minutes in, the in-memory mongod the tests ran against hit an internal error and was killed with SIGKILL. After that, every remaining test file failed with <code>ECONNREFUSED</code>, and each one first waited out a 180-second hook timeout. In the worst run, 128 files failed and the job took 81 minutes.</p>
@@ -45,8 +44,7 @@
 <p>An aggregation that ends in <code>$out</code> or <code>$merge</code> writes somewhere else, so it marks everything dirty too, rather than guessing its target.</p>
 <p>The next run passed all 236 of 236 files. On one runner the test job took 9 minutes, down from 35.</p>
 <h2 id="where-the-rest-of-the-time-went">Where the rest of the time went</h2>
-<p>With stable tests, a whole run took about 15 minutes: tests 9, image 3.7, deploy 1.3. Two things stood out:</p>
-<ul><li>🔗 The Docker image was only built after the tests passed, but the two don't depend on each other.</li><li>🐌 The image was built for arm64 and amd64, and the arm64 build ran on an x86 runner under QEMU emulation, the slowest part of the job. Both servers are AWS Graviton, so nothing used the amd64 image.</li></ul>
+<p>With stable tests, a whole run took about 15 minutes: tests 9, image 3.7, deploy 1.3. Two things stood out. The Docker image was only built after the tests passed, but the two don't depend on each other. And the image was built for arm64 and amd64, with the arm64 build running on an x86 runner under QEMU emulation, the slowest part of the job. Both servers are AWS Graviton, so nothing used the amd64 image.</p>
 <h2 id="the-new-pipeline">The new pipeline</h2>
 <p>The tests now run in 2 parallel shards. The image builds at the same time, for arm64 only. Deploy waits for both. Trimmed and made generic, the workflow looks like this:</p>
 <pre class="glass"><span class="lang">yaml</span><button class="copy" type="button">Copy</button><code><span class="nt">jobs</span><span class="p">:</span>
@@ -96,16 +94,15 @@
 <span class="p">}</span></code></pre>
 <p>To be honest about what's verified: on both environments the deployed build matches its tested <code>&lt;sha&gt;</code> image, health checks pass, and no untested images are left. I tested the delete path against ECR by hand. A pending tag is removed, a tag that was never pushed is ignored, and only <code>pending-</code> tags can be deleted. A real failing run hasn't come through yet.</p>
 <h2 id="failing-fast">Failing fast</h2>
-<p>The old pipeline's worst habit was failing slowly. A dead database meant 70 more minutes of failures. Now:</p>
-<ul><li>⏱️ Every job has a time limit: tests 25 minutes, image 20, deploy 20. Without one, GitHub lets a job run for 6 hours, so a stuck run could burn hours of paid minutes.</li><li>🛑 If the test database dies, the run stops right away and says why.</li><li>📌 Failed tests show up as annotations on the GitHub run, and a test report is kept, so nobody has to scroll a 5,000-line log.</li></ul>
+<p>The old pipeline's worst habit was failing slowly. A dead database meant 70 more minutes of failures. Now every job has a time limit: tests 25 minutes, image 20, deploy 20. Without one, GitHub lets a job run for 6 hours, so a stuck run could burn hours of paid minutes. If the test database dies, the run stops right away and says why. And failed tests show up as annotations on the GitHub run, with a test report kept, so nobody has to scroll a 5,000-line log:</p>
 <pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>pnpm<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>--shard<span class="o">=</span><span class="m">1</span>/2<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--reporter<span class="o">=</span>default<span class="w"> </span>--reporter<span class="o">=</span>github-actions<span class="w"> </span>--reporter<span class="o">=</span>junit<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--outputFile.junit<span class="o">=</span>reports/junit-1.xml</code></pre>
 <p>The JUnit file is uploaded only when something fails.</p>
 <p>Two smaller fixes went in with these. The development deploy now retries for about 10 minutes when AWS has no spare server capacity, where before it just failed. And the actions moved from the deprecated Node 20 to their Node 24 releases.</p>
 <h2 id="what-changed">What changed</h2>
-<p>Measured on real merges, 9 December (before) and 10 December (now). Time spent waiting for GitHub to start the run isn't counted.</p>
-<ul><li>🚀 Merge to live, development: 39–42 min → 7.9 min (5x faster).</li><li>🚀 Merge to live, production: 41.5 min → 9.2 min (4.5x faster).</li><li>🧪 Tests: 35 min → about 6, on 2 shards.</li><li>💸 GitHub Actions minutes per run: 40–43 → 18–20.</li><li>✅ Runs failing on their own: 2 of the last 4 → 0.</li></ul>
+<p>I measured it on real merges, on both development and production: 9 December for before, 10 December for now. Time spent waiting for GitHub to start the run isn't counted.</p>
+<p>Merge to live on development went from 39–42 minutes to 7.9, 5x faster. On production it went from 41.5 minutes to 9.2, 4.5x faster. The tests take about 6 minutes on 2 shards, down from 35. A run uses 18 to 20 GitHub Actions minutes instead of 40 to 43. And the runs that failed on their own, 2 of the last 4, are down to 0.</p>
 <p>The minutes matter more than they sound. CI here had already been stopped once by a spending limit.</p>
 <h2 id="what-i-took-from-it">What I took from it</h2>
 <blockquote><p>When tests fail "randomly", look at what they share.</p></blockquote>
