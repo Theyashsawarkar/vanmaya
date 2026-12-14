@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Scheduled posts.** A post dated after today (India time; `timezone` in blog.toml) is built at its own address with `noindex`, so posts scheduled on X and LinkedIn can link it, and is listed (home, its topic, search, RSS, sitemap, Read next) from its day. The deploy builds for today before uploading, and runs every day at 00:05 and 07:00 India time, so each day's post is listed without the laptop. `VANMAYA_TODAY` fixes the day in tests.
 - Tested by hand in Zen (sutradhar): the background light is now soft radial gradients that step six times a second instead of 110px-blurred discs moving every frame (the glass above re-blurred them on every frame; on the portfolio that cost Firefox a third of its frames). "Pick up where you left off" goes away as soon as you scroll, read or press a key yourself, and isn't offered if you already have; messages float above the dock (they used to overlap it) in dense glass that reads over any text. The home stats say "1 topic" and "1 like". The search footer no longer repeats what Tab does. The trip check measures from the click reaching the page (how long Playwright's click takes to return varies).
 
 - Pointing at a nav tab opens its name inside the bar again (the floating name tag is gone). The browser test checks it.

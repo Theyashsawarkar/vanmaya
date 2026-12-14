@@ -260,6 +260,16 @@ def parse_post(path, cats):
     }
 
 
+def today(cfg):
+    """The blog's today, in its time zone (blog.toml `timezone`, default Asia/Kolkata): a post dated after it
+    is built at its own address but listed nowhere yet. VANMAYA_TODAY=YYYY-MM-DD fixes it (tests)."""
+    fixed = os.environ.get("VANMAYA_TODAY")
+    if fixed:
+        return dt.date.fromisoformat(fixed)
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo(cfg.get("timezone", "Asia/Kolkata"))).date()
+
+
 def load_posts(folder, cats):
     posts = []
     if os.path.isdir(folder):
@@ -456,7 +466,7 @@ class Site:
             body = head + '<div class="empty glass on"><h2>Nothing here yet</h2><p>The first post in this topic is on its way.</p></div>'
         return self.page(f"/c/{key}/", c["title"], c["blurb"], body, current=key, page_class="topic")
 
-    def article(self, p):
+    def article(self, p, upcoming=False):
         a = self.cfg
         cat = self.cats[p["category"]]
         toc = ""
@@ -504,7 +514,8 @@ class Site:
         ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": p["summary"],
               "datePublished": str(p["date"]), "url": f"{self.base}/p/{p['slug']}/", "wordCount": p["words"],
               "author": {"@type": "Person", "name": a["author"], "url": a["author_url"]}}
-        head = (f'<meta property="article:published_time" content="{p["date"]}">\n'
+        head = ('<meta name="robots" content="noindex">\n' if upcoming else "") + (
+                f'<meta property="article:published_time" content="{p["date"]}">\n'
                 f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
         return self.page(f"/p/{p['slug']}/", p["title"], p["summary"], body, current=p["category"], kind="article",
                          extra_head=head, page_class="reading")
@@ -556,8 +567,11 @@ CONFIG = os.path.join(ROOT, "blog.toml")
 def build(out, posts_dir, cfg_path=CONFIG):
     with open(cfg_path, "rb") as f:
         cfg = tomllib.load(f)
-    posts = load_posts(posts_dir, cfg["categories"])
-    site = Site(cfg, posts, asset_hash())
+    every = load_posts(posts_dir, cfg["categories"])
+    day = today(cfg)
+    posts = [p for p in every if p["date"] <= day]          # listed: home, categories, search, feed, sitemap
+    upcoming = [p for p in every if p["date"] > day]        # their pages are up (posts scheduled to link them
+    site = Site(cfg, posts, asset_hash())                   # work), listed from their day, unindexed till then
     files = {
         "index.html": site.home(), "404.html": site.not_found(), "feed.xml": site.feed(),
         "sitemap.xml": site.sitemap(), "index.json": site.index_json(), "CNAME": cfg["domain"] + "\n",
@@ -568,6 +582,8 @@ def build(out, posts_dir, cfg_path=CONFIG):
         files[f"c/{k}/index.html"] = site.category(k)
     for p in posts:
         files[f"p/{p['slug']}/index.html"] = site.article(p)
+    for p in upcoming:
+        files[f"p/{p['slug']}/index.html"] = site.article(p, upcoming=True)
     if os.path.isdir(out):
         shutil.rmtree(out)
     for rel, text in files.items():
