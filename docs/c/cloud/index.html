@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cloud &amp; DevOps · Yash Sawarkar</title>
+<meta name="description" content="AWS, CI and deploys: what it costs, how it ships, and what keeps keys and ports closed.">
+<link rel="canonical" href="https://blogs.theyashsawarkar.dev/c/cloud/">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cloud &amp; DevOps">
+<meta property="og:description" content="AWS, CI and deploys: what it costs, how it ships, and what keeps keys and ports closed.">
+<meta property="og:url" content="https://blogs.theyashsawarkar.dev/c/cloud/">
+<meta property="og:site_name" content="Yash Sawarkar · Blog">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
+<link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/style.css?v=cac9e2f67f">
+<script>document.documentElement.classList.add("js");window.VM={"likes": "https://likes.theyashsawarkar.dev", "author": "https://theyashsawarkar.dev/", "cats": [["linux", "Linux desktop", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16v10H4zM9 20h6M12 16v4\"/><\/svg>"], ["ai", "AI agents", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"3\"/><path d=\"M10 12h4\"/><\/svg>"], ["backend", "Backend", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"6\" rx=\"2.5\"/><rect x=\"4\" y=\"14\" width=\"16\" height=\"6\" rx=\"2.5\"/><path d=\"M8 7h.01M8 17h.01\"/><\/svg>"], ["cloud", "Cloud & DevOps", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z\"/><\/svg>"], ["mobile", "Mobile", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"3\"/><path d=\"M11 18h2\"/><\/svg>"], ["devlog", "Devlog", "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h10l4 4v12H5z\"/><path d=\"M9 12h6M9 16h4\"/><\/svg>"]]}</script>
+<script src="/assets/app.js?v=cac9e2f67f" defer></script>
+</head>
+<body class="topic">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="ambient" aria-hidden="true"><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<nav class="dock glass" id="nav" aria-label="Site">
+  <a class="mark" href="/" aria-label="Blog home, all posts"><img src="/assets/logo.svg?v=cac9e2f67f" width="28" height="28" alt=""></a>
+  <span class="sep"></span>
+  <div class="tabs"><a href="/c/linux/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v10H4zM9 20h6M12 16v4"/></svg></span><span class="lb"><span class="t">Linux desktop</span></span></a><a href="/c/ai/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="3"/><path d="M10 12h4"/></svg></span><span class="lb"><span class="t">AI agents</span></span></a><a href="/c/backend/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="2.5"/><rect x="4" y="14" width="16" height="6" rx="2.5"/><path d="M8 7h.01M8 17h.01"/></svg></span><span class="lb"><span class="t">Backend</span></span></a><a href="/c/cloud/" class=on aria-current=page><span class=ind></span><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/></svg></span><span class="lb"><span class="t">Cloud &amp; DevOps</span></span></a><a href="/c/mobile/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18h2"/></svg></span><span class="lb"><span class="t">Mobile</span></span></a><a href="/c/devlog/"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg></span><span class="lb"><span class="t">Devlog</span></span></a></div>
+  <span class="sep"></span>
+  <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+</nav>
+<main class="wrap" id="main" tabindex="-1">
+<section class="cat-head">
+  <span class="eyebrow">Topic · 0 posts</span>
+  <h1><span class="line"><span>Cloud &amp; DevOps</span></span></h1>
+  <div class="row hero-foot"><p>AWS, CI and deploys: what it costs, how it ships, and what keeps keys and ports closed.</p><div class="ic glass"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/></svg></div></div>
+</section><div class="empty glass on"><h2>Nothing here yet</h2><p>The first post in this topic is on its way.</p></div>
+</main>
+<footer class="signoff">
+  <p class="sig">— Yash</p>
+  <p class="note">Thanks for reading. I write about the desktop, tools and agents I build, and what I learn running them.</p>
+  <blockquote class="verse"><p lang="sa">अनुद्वेगकरं वाक्यं सत्यं प्रियहितं च यत्।<br>स्वाध्यायाभ्यसनं चैव वाङ्मयं तप उच्यते।।</p><p class="en">Words that cause no distress, that are true, pleasant and beneficial, and the regular practice of study: this is called the austerity of speech (vāṅmaya tapas).</p><cite>Bhagavad Gītā 17.15</cite></blockquote>
+  <div class="row"><span class="small">© 2026 · <a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · written with <a href="https://kirti.theyashsawarkar.dev/">Kīrti</a></span><nav class="links" aria-label="Elsewhere"><a class="fl rss" href="/feed.xml" aria-label="RSS"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.4" fill="currentColor"/></svg></span><span class="lb" aria-hidden="true"><span class="t">RSS</span></span></a><a class="fl gh" href="https://github.com/Theyashsawarkar" rel="me noopener" aria-label="GitHub"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></span><span class="lb" aria-hidden="true"><span class="t">GitHub</span></span></a><a class="fl li" href="https://www.linkedin.com/in/theyashsawarkar/" rel="me noopener" aria-label="LinkedIn"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 10.5V16M8 7.5v.01M12 16v-3.2a2.3 2.3 0 0 1 4.6 0V16M12 10.5V16"/></svg></span><span class="lb" aria-hidden="true"><span class="t">LinkedIn</span></span></a><a class="fl x" href="https://x.com/theyashsawarkar" rel="me noopener" aria-label="X"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.4l-5.8-7.58-6.64 7.58H.47l8.6-9.83L0 1.15h7.6l5.24 6.93Zm-1.29 19.5h2.04L6.49 3.24H4.3Z"/></svg></span><span class="lb" aria-hidden="true"><span class="t">X</span></span></a></nav></div>
+</footer>
+<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet glass" id="sheet" role="dialog" aria-modal="true" aria-label="Search posts">
+  <div class="s-main">
+    <label class="field" id="qfield"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="toks" id="qtoks"></span><input id="q" type="search" placeholder="Search posts · # for tags · in: for topics" autocomplete="off" spellcheck="false" aria-label="Search posts, tags and topics" aria-controls="results"><button class="x" type="button" id="q-clear" aria-label="Clear the search">✕</button></label>
+    <div class="results" id="results" role="listbox" aria-label="Results"></div>
+    <div class="hint" id="qhint"></div>
+  </div>
+  <aside class="s-prev" id="qprev" aria-hidden="true"></aside>
+</div>
+</body>
+</html>

@@ -33,6 +33,10 @@ blurb = "Agents that use my browser, phone, mail and terminal safely: what they 
 title = "Backend & infra"
 blurb = "Servers, databases, queues and the bill: lessons from running things in production."
 
+[categories.cloud]
+title = "Cloud & DevOps"
+blurb = "AWS, CI and deploys: what it costs, how it ships, and what keeps keys and ports closed."
+
 [categories.mobile]
 title = "Mobile"
 blurb = "Android apps that are true dark, fast and honest about what they do."
@@ -40,3 +44,9 @@ blurb = "Android apps that are true dark, fast and honest about what they do."
 [categories.devlog]
 title = "Devlog"
 blurb = "The week in what I built: short, with links."
+
+# A series: posts that set `series = "<key>"` are its parts, in date order; each part links the others.
+[series.aws]
+title = "Shipping on AWS"
+blurb = "A short series: what my sites and servers cost on AWS, how they deploy with no keys in the repo, and how a server runs with no open ports."
+category = "cloud"

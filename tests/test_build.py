@@ -73,6 +73,8 @@ class Posts(unittest.TestCase):
                 build.parse_post(post(bad), CATS)
         with self.assertRaisesRegex(build.PostError, "slug"):
             build.parse_post(post(good, "Bad Name.md"), CATS)
+        with self.assertRaisesRegex(build.PostError, "unknown series"):
+            build.parse_post(post(good.replace('category = "ai"', 'category = "ai"\nseries = "nope"')), CATS, {"aws": {}})
 
     def test_a_published_post_needs_its_real_cover(self):
         good = '+++\ntitle = "T"\nsummary = "S"\ndate = 2026-12-07\ncategory = "ai"\n+++\nBody\n'
@@ -169,6 +171,38 @@ class Site(unittest.TestCase):
                 self.assertIn("made-up-ahead", read(os.path.join(out, "index.html")))
                 self.assertIn("made-up-ahead", read(os.path.join(out, "feed.xml")))
                 self.assertNotIn("noindex", read(os.path.join(out, "p/made-up-ahead/index.html")))
+            finally:
+                if old is None:
+                    os.environ.pop("VANMAYA_TODAY", None)
+                else:
+                    os.environ["VANMAYA_TODAY"] = old
+
+    def test_a_series_links_its_parts_and_names_the_coming_ones(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            posts = os.path.join(tmp, "posts")
+            os.makedirs(os.path.join(posts, "media"))
+            for slug, day in (("made-up-one", "2026-12-01"), ("made-up-two", "2026-12-10"), ("made-up-three", "2026-12-20")):
+                with open(os.path.join(posts, "media", slug + ".png"), "wb") as f:
+                    f.write(b"\x89PNG made up")
+                with open(os.path.join(posts, slug + ".md"), "w") as f:
+                    f.write(f'+++\ntitle = "Title {slug}"\nsummary = "A made-up post."\ndate = {day}\ncategory = "cloud"\n'
+                            f'series = "aws"\ncover = "{slug}.png"\n+++\nBody.\n')
+            out = os.path.join(tmp, "docs")
+            old = os.environ.get("VANMAYA_TODAY")
+            try:
+                os.environ["VANMAYA_TODAY"] = "2026-12-14"
+                build.build(out, posts)
+                two = read(os.path.join(out, "p/made-up-two/index.html"))
+                self.assertIn("Series · part 2 of 3", two)
+                self.assertIn('href="/p/made-up-one/"', two)                  # an earlier part, linked
+                self.assertIn("Title made-up-three", two)                     # the coming part is named...
+                self.assertNotIn("made-up-three/", two)                       # ...but its page isn't linked yet
+                self.assertIn('href="/s/aws/"', two)
+                page = read(os.path.join(out, "s/aws/index.html"))
+                self.assertIn("2 of 3 parts out", page)
+                self.assertNotIn("made-up-three/", page)
+                self.assertIn("/s/aws/", read(os.path.join(out, "sitemap.xml")))
+                self.assertIn("Shipping on AWS 1/3", read(os.path.join(out, "c/cloud/index.html")))
             finally:
                 if old is None:
                     os.environ.pop("VANMAYA_TODAY", None)

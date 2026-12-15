@@ -226,7 +226,7 @@ class PostError(ValueError):
     pass
 
 
-def parse_post(path, cats):
+def parse_post(path, cats, series=None):
     with open(path, encoding="utf-8") as f:
         text = f.read()
     m = re.match(r"^\+\+\+\n(.*?)\n\+\+\+\n(.*)$", text, re.DOTALL)
@@ -244,6 +244,9 @@ def parse_post(path, cats):
             raise PostError(f"{path}: missing {key}")
     if meta["category"] not in cats:
         raise PostError(f"{path}: unknown category {meta['category']!r} (blog.toml has {', '.join(cats)})")
+    ser = str(meta.get("series", ""))
+    if ser and ser not in (series or {}):
+        raise PostError(f"{path}: unknown series {ser!r} (blog.toml has {', '.join(series or {}) or 'none'})")
     date = meta["date"]
     if isinstance(date, dt.datetime):
         date = date.date()
@@ -255,7 +258,7 @@ def parse_post(path, cats):
         "slug": slug, "title": str(meta["title"]), "summary": str(meta["summary"]), "date": date,
         "category": meta["category"], "tool": str(meta.get("tool", "")), "draft": bool(meta.get("draft", False)),
         "tags": [str(t).strip() for t in meta.get("tags", []) if str(t).strip()],
-        "cover": str(meta.get("cover", "")), "body": body, "heads": heads,
+        "cover": str(meta.get("cover", "")), "body": body, "heads": heads, "series": ser,
         "minutes": max(1, math.ceil(words / 230)), "words": words,
     }
 
@@ -270,12 +273,12 @@ def today(cfg):
     return dt.datetime.now(ZoneInfo(cfg.get("timezone", "Asia/Kolkata"))).date()
 
 
-def load_posts(folder, cats):
+def load_posts(folder, cats, series=None):
     posts = []
     if os.path.isdir(folder):
         for name in sorted(os.listdir(folder)):
             if name.endswith(".md"):
-                p = parse_post(os.path.join(folder, name), cats)
+                p = parse_post(os.path.join(folder, name), cats, series)
                 if not p["draft"]:
                     # every published post shows its real cover: never a blurred stand-in
                     if not p["cover"]:
@@ -295,6 +298,7 @@ ICONS = {
     "backend": '<rect x="4" y="4" width="16" height="6" rx="2.5"/><rect x="4" y="14" width="16" height="6" rx="2.5"/><path d="M8 7h.01M8 17h.01"/>',
     "mobile": '<rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18h2"/>',
     "devlog": '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
+    "cloud": '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18Z"/>',
     "default": '<path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6"/>',
 }
 SEARCH = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
@@ -314,9 +318,11 @@ def fmt_date(d, year=False):
 
 
 class Site:
-    def __init__(self, cfg, posts, asset_hash):
+    def __init__(self, cfg, posts, asset_hash, every=None):
         self.cfg, self.posts, self.v = cfg, posts, asset_hash
         self.cats = cfg["categories"]
+        self.series = cfg.get("series", {})
+        self.every = every if every is not None else posts     # listed and upcoming: a series names its coming parts
         self.base = f"https://{cfg['domain']}"
 
     # pieces
@@ -325,6 +331,50 @@ class Site:
         style = f"background-image:url(/media/{esc(p['cover'])});view-transition-name:c-{p['slug']}"
         return f'<div class="{cls}" style="{style}" role="img" aria-label="{esc(p["title"])}"></div>'
 
+    def parts(self, key):
+        """A series' posts, oldest first (listed and coming)."""
+        return sorted((q for q in self.every if q["series"] == key), key=lambda q: (q["date"], q["slug"]))
+
+    def part_label(self, p):
+        if not p["series"]:
+            return ""
+        ps = self.parts(p["series"])
+        return f' · {esc(self.series[p["series"]]["title"])} {ps.index(p) + 1}/{len(ps)}' if p in ps else ""
+
+    def series_box(self, p):
+        """On a post in a series: every part, the ones out linked, the coming ones with their day (their pages
+        aren't linked before then)."""
+        key = p["series"]
+        if not key:
+            return ""
+        s, ps, listed = self.series[key], self.parts(key), {q["slug"] for q in self.posts}
+        rows = []
+        for i, q in enumerate(ps, 1):
+            if q["slug"] == p["slug"]:
+                rows.append(f'<li class="here" aria-current="page"><b>{i}</b><span>{esc(q["title"])}</span><small>you are here</small></li>')
+            elif q["slug"] in listed:
+                rows.append(f'<li><b>{i}</b><a href="/p/{q["slug"]}/">{esc(q["title"])}</a><small>{fmt_date(q["date"])}</small></li>')
+            else:
+                rows.append(f'<li class="soon"><b>{i}</b><span>{esc(q["title"])}</span><small>{fmt_date(q["date"])}</small></li>')
+        return (f'<nav class="series glass" aria-label="{esc(s["title"])}, a series"><div class="series-head">'
+                f'<span class="eyebrow">Series · part {ps.index(p) + 1} of {len(ps)}</span>'
+                f'<a class="series-name" href="/s/{key}/">{esc(s["title"])}</a></div><ol>{"".join(rows)}</ol></nav>')
+
+    def series_page(self, key):
+        s = self.series[key]
+        listed = [q for q in self.parts(key) if q in self.posts]
+        n, total = len(listed), len(self.parts(key))
+        head = f'''<section class="cat-head">
+  <span class="eyebrow">Series · {n} of {total} {"part" if total == 1 else "parts"} out</span>
+  <h1><span class="line"><span>{esc(s["title"])}</span></span></h1>
+  <div class="row hero-foot"><p>{esc(s["blurb"])}</p><div class="ic glass">{icon(s.get("category", ""), 34)}</div></div>
+</section>'''
+        if listed:
+            body = head + self.sec("Parts", n) + f'<div class="grid" id="list">{"".join(self.card(q) for q in listed)}</div>'
+        else:
+            body = head + '<div class="empty glass on"><h2>Part one is on its way</h2><p>The first part of this series comes out soon.</p></div>'
+        return self.page(f"/s/{key}/", s["title"], s["blurb"], body, current=s.get("category", ""), page_class="topic")
+
     def meta_row(self, p, long=False):
         mins = f'{p["minutes"]} min read' if long else f'{p["minutes"]} min'
         return (f'<div class="meta"><time datetime="{p["date"]}">{fmt_date(p["date"])}</time><span class="dot"></span>'
@@ -332,7 +382,7 @@ class Site:
 
     def card(self, p):
         return (f'<a class="card glass lit reveal" href="/p/{p["slug"]}/" data-slug="{p["slug"]}" data-date="{p["date"]}" '
-                f'data-title="{esc(p["title"])}">{self.cover(p)}<div class="body"><span class="cat">{esc(self.cats[p["category"]]["title"])}</span>'
+                f'data-title="{esc(p["title"])}">{self.cover(p)}<div class="body"><span class="cat">{esc(self.cats[p["category"]]["title"])}{self.part_label(p)}</span>'
                 f'<h3>{esc(p["title"])}</h3><p>{esc(p["summary"])}</p>{self.meta_row(p)}</div></a>')
 
     def nav(self, current):
@@ -498,6 +548,7 @@ class Site:
   <div class="byline glass"><a class="av" href="{esc(a["author_url"])}" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a> · <time datetime="{p["date"]}">{fmt_date(p["date"], year=True)}</time> · {p["minutes"]} min read</span></div>
 </header>
 {self.cover(p, "art-cover cover")}
+{self.series_box(p)}
 <div class="art{" no-toc" if not toc else ""}">
   {toc or "<div></div>"}
   <div class="prose" id="prose">{p["body"]}</div>
@@ -548,7 +599,8 @@ class Site:
 '''
 
     def sitemap(self):
-        urls = ["/"] + [f"/c/{k}/" for k in self.cats] + [f"/p/{p['slug']}/" for p in self.posts]
+        urls = (["/"] + [f"/c/{k}/" for k in self.cats] + [f"/s/{k}/" for k in self.series]
+                + [f"/p/{p['slug']}/" for p in self.posts])
         last = {f"/p/{p['slug']}/": str(p["date"]) for p in self.posts}
         body = "".join(f"<url><loc>{self.base}{u}</loc>{f'<lastmod>{last[u]}</lastmod>' if u in last else ''}</url>" for u in urls)
         return f'<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>\n'
@@ -568,11 +620,11 @@ CONFIG = os.path.join(ROOT, "blog.toml")
 def build(out, posts_dir, cfg_path=CONFIG):
     with open(cfg_path, "rb") as f:
         cfg = tomllib.load(f)
-    every = load_posts(posts_dir, cfg["categories"])
+    every = load_posts(posts_dir, cfg["categories"], cfg.get("series", {}))
     day = today(cfg)
     posts = [p for p in every if p["date"] <= day]          # listed: home, categories, search, feed, sitemap
     upcoming = [p for p in every if p["date"] > day]        # their pages are up (posts scheduled to link them
-    site = Site(cfg, posts, asset_hash())                   # work), listed from their day, unindexed till then
+    site = Site(cfg, posts, asset_hash(), every)            # work), listed from their day, unindexed till then
     files = {
         "index.html": site.home(), "404.html": site.not_found(), "feed.xml": site.feed(),
         "sitemap.xml": site.sitemap(), "index.json": site.index_json(), "CNAME": cfg["domain"] + "\n",
@@ -581,6 +633,8 @@ def build(out, posts_dir, cfg_path=CONFIG):
     }
     for k in cfg["categories"]:
         files[f"c/{k}/index.html"] = site.category(k)
+    for k in cfg.get("series", {}):
+        files[f"s/{k}/index.html"] = site.series_page(k)
     for p in posts:
         files[f"p/{p['slug']}/index.html"] = site.article(p)
     for p in upcoming:
