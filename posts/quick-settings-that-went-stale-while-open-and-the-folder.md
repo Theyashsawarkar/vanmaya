@@ -1,113 +1,97 @@
 +++
-title = "Quick settings that went stale while open, and the folder watch that fixed it"
-summary = "kendra read a tile's state file once, when the panel opened. Set Jyoti from the phone and the pill stayed wrong. v1.6.0 watches the folder instead."
+title = "My quick settings went stale while open, and the fix was to watch the folder"
+summary = "How kendra v1.6.0 keeps file-backed tiles current while the panel is open: a GIO monitor on the folder, not the file, with no polling and no config change."
 date = 2027-01-11
 category = "linux"
+seo_title = "GIO folder monitor keeps GTK quick settings tiles live"
+description = "kendra v1.6.0 used to read a tile's state file only when quick settings opened. Now a GIO monitor on the folder redraws it on change, with no polling."
+og_title = "My quick settings went stale while open. The fix: watch the folder"
+og = "quick-settings-that-went-stale-while-open-and-the-folder-og.png"
 tool = "kendra"
 cover = "quick-settings-that-went-stale-while-open-and-the-folder.png"
 +++
-kendra is my quick settings panel for Vyom: a bento of Wi-Fi, Bluetooth, volume, brightness, Jyoti (keep awake), notifications and the rest. Since v1.1.0 your own tiles can say where their state lives instead of running a `status` command on every opening. One of those places is a plain file: `live = "file:<path>"`, a small file whose text is a mode or a level.
+I set Jyoti from my phone, glance at the quick settings panel that's already open, and the pill still shows the old level. It stays wrong until I close the panel and open it again. Nothing was broken, exactly. The panel just never looked again.
 
-That file was read once, when the panel opened. If something else changed it while the panel was on screen (Jyoti set from the phone, a script), the tile kept showing the old state. The new one appeared only the next time you opened quick settings.
+In kendra v1.6.0 a tile's state now follows its file while the panel is open. The kernel tells kendra about the change, so there's no polling. And the fix that held up watches the folder, not the file.
 
-v1.6.0 fixes that. The tile now follows the file while the panel is open, and nothing polls.
+## What was wrong
 
-## Where a tile's state comes from
-
-A tile with a `live` spec gets its text from `kendra/live.py`. For a file it's as plain as it sounds:
-
-```python
-elif item.startswith("file:"):
-    try:
-        with open(system.expand(item[5:])) as f:
-            v = f.read(4096).strip()
-    except OSError:
-        v = ""
-```
-
-That text is then matched against the tile's `on_when` and its levels' `when`, so a single file can say whether the tile is on, or which of Jyoti's levels (Akhaṇḍa, Nandādīpa) is current. A config might look like this (the path is an example):
+kendra is the quick settings panel for Vyom: a bento of Wi-Fi, Bluetooth, volume, brightness, Jyoti, notifications, power mode and wallpaper. Back in v1.1.0 I let tiles say where their state lives:
 
 ```toml
-[plugin.kendra.tile.jyoti]
-live = "file:~/.local/state/jyoti/level"
+live = "file:/path/to/state"
 ```
 
-The file is read at once, before the panel's first frame. The weak spot was *when* it was read. With the panel open, nothing went back to the file.
+That replaced running a status command every time the panel opened. `on_when` and the levels' `when` get matched against the file's text. Reading it is deliberately boring: up to 4096 bytes, stripped, and an `OSError` gives an empty string.
 
-## No polling
+The catch was *when* it got read: only when the panel opened. That's fine if the panel is the only thing changing the state. It isn't. Jyoti can be set from the phone or from the bar, and any script can write the file. If any of that happened while the panel was up, the tile kept showing whatever was true when you opened it. Jyoti's pill offers Off, Akhaṇḍa and Nandādīpa, so it could sit there showing the wrong one of the three.
 
-The changelog says it plainly: no polling. Since v1.1.0 kendra has been removing that sort of wakeup: the traffic chart used to sample every 2 s forever, and now it samples only while the panel shows.
+## The hunt
 
-The kernel already knows when a file changes. GIO wraps that in `Gio.FileMonitor`, and kendra gets one from `monitor_directory`.
+The first idea that comes to mind is polling: re-read the file on a timer while the panel is open. I'd already been down that road with this panel. The traffic chart used to sample every 2 s forever, and v1.1.0 cut that back to only while the panel shows. Adding another timer that wakes up just to find nothing changed went against that cleanup. Something else can change the state, so the right thing is to be told when it does.
 
-## Watch the folder, not the file
+The next obvious idea is to watch the file itself. It looks right, but it misses a common case. Lots of tools don't write a file in place. They write a temp file and rename it over the old one. After that the path has the old name, but it's a new file. A monitor on the old file is watching something that's no longer at that path.
 
-The changelog says the tile redraws when the file is "written or replaced". A file can be replaced by writing a new file and renaming it over the old one; then the file you were watching is gone and a different one has its name. kendra watches the **folder** that holds each file, with `WATCH_MOVES`, and checks both paths an event carries. This is `watch_state_files` in `kendra/__init__.py`:
+That's the turn: **watch the folder, not the file.** A folder monitor sees the rename land, whichever way the writer saved the file.
+
+## The fix
+
+`watch_state_files()` finds every tile that already uses `live = "file:..."`. Nobody's config has to change. It groups the wanted paths by `os.path.dirname`, so tiles whose files share a folder share one monitor. Each folder gets a monitor from `Gio.File.monitor_directory` with `Gio.FileMonitorFlags.WATCH_MOVES`. Here's a trimmed sketch of how it fits together:
 
 ```python
-paths = set()
-for t in [getattr(self.jyoti, "tile", None), getattr(self.notify, "tile", None),
-          *[getattr(p, "tile", None) for p in self.parts]]:
-    spec = getattr(t, "conf", {}).get("live") if t is not None else None
-    for item in [spec] if isinstance(spec, str) else spec or ():
-        if isinstance(item, str) and item.startswith("file:"):
-            paths.add(system.expand(item[5:]))
-folders = {}
-for path in paths:
-    folders.setdefault(os.path.dirname(path), set()).add(path)
-for folder, wanted in folders.items():
-    try:
-        m = Gio.File.new_for_path(folder).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
-    except GLib.Error as e:
-        log.debug("kendra: can't watch %s: %s", folder, e.message)
-        continue
+def watch_state_files(self):
+    if self.monitors:          # already watching
+        return
+    by_folder = group wanted paths by os.path.dirname
+    for folder, paths in by_folder:
+        try:
+            mon = Gio.File.new_for_path(folder).monitor_directory(
+                Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except ...:
+            log.debug("can't watch %s", folder)   # skip it
+            continue
+        mon.connect("changed", on_changed)
+        self.monitors.append(mon)
 
-    def changed(_m, f, other, _ev, wanted=wanted):
-        names = {x.get_path() for x in (f, other) if x is not None}
-        if names & wanted and self.panel is not None and self.panel.get_visible():
-            GLib.idle_add(lambda: (self.refresh_live_tiles(), False)[1])
-    m.connect("changed", changed)
-    self.file_watches.append(m)
+def on_changed(monitor, f, other, event):
+    touched = paths of f and other
+    if touched hits a wanted file and the panel is visible:
+        GLib.idle_add(self.refresh_live_tiles)
 ```
 
-A few details in there do the work:
+A few details in there matter:
 
-- **One monitor per folder.** Paths are grouped by `os.path.dirname`, so two tiles whose files sit in the same folder share one monitor.
-- **`f` and `other`.** With `WATCH_MOVES`, a rename reports both the old and the new path. If either one is a file a tile cares about, that's a change. Anything else in the folder is ignored.
-- **Only while visible.** The callback checks that the panel is on screen before doing anything.
-- **Redraw on idle.** `refresh_live_tiles()` re-reads every live tile from memory and the files, the same path the first frame uses. The callback schedules it with `GLib.idle_add` instead of running it there.
-- **A folder that can't be watched** gets a debug line in the log and is skipped. The tile still reads its file on opening, as it did before.
+- **Both `f` and `other`.** With `WATCH_MOVES`, a rename reports both sides, so the callback collects both paths and reacts if either is a file a tile cares about. That's the part that catches "written to a temp file, renamed into place".
+- **Only while visible.** Nothing redraws for a panel nobody can see.
+- **`GLib.idle_add`, not a direct call.** The callback schedules `refresh_live_tiles()` on the main loop instead of redrawing from inside the monitor callback.
+- **A folder that can't be watched isn't fatal.** It's logged at debug level and skipped, and that tile still reads its file when the panel opens, same as before.
 
-## When the watching starts and stops
+## Fitting it into the panel's life
 
-The monitors belong to an open panel. `start_watching()` runs when the panel opens and calls `watch_state_files()` first. `closed()` calls `stop_watching()`, which cancels every monitor:
+The monitors follow the panel's life, which v1.5.0 had already made more involved. With Vyom 0.13, quick settings can sit beside the launcher or a centred panel. While parked there, the buds' Bluetooth listening and the chart's sampling stop.
 
-```python
-for m in self.file_watches:
-    m.cancel()
-self.file_watches = []
-```
+- **Opened:** `start_watching()` runs, and `watch_state_files()` is the first thing it calls.
+- **Parked:** the chart and the buds stop as before, but the file monitors stay. They cost nothing until the kernel has something to say.
+- **Unparked:** `refresh_all()` then `start_watching()`. `watch_state_files()` returns early because monitors already exist, so nothing gets doubled.
+- **Closed:** `stop_watching()` cancels every monitor and empties the list.
 
-So a closed panel has no file monitors. That matches the rest of kendra: Bluetooth listening, the traffic chart and the live-state watches all run only while you can see the card.
+That's the whole of v1.6.0. There's nothing else in the release.
 
-In v1.5.0, with Vyom 0.13, quick settings can be *parked*: you leave the workspace and the card hides but stays open. Parking stops the buds' Bluetooth listening and the chart's sampling. It doesn't cancel the file monitors, but their callback does nothing while the panel isn't visible. When you come back, `unparked()` calls `refresh_all()`, so the tile is brought up to date anyway. `start_watching()` sees the monitors already exist and returns early.
+## The reveal
 
-## What changed
+I don't have a timing to show you, because the before and after aren't measured in milliseconds. Before, a change made outside the panel showed up the *next time the panel opened*. After, it shows up while the panel is open. In the commit's words, Jyoti set from the phone or the bar now shows at once. And it costs no timer: no extra wakeups, just a kernel notification when the file actually changes.
 
-Before v1.6.0, a `file:` tile showed whatever the file said when the panel opened. Now it shows what the file says right now, for as long as the panel is open:
+## What to take away
 
-- Jyoti set from the phone or from the bar shows on the pill at once.
-- A script that writes a mode into a file shows on its tile at once, whether it writes in place or writes a new file and renames it over the old one.
-- There's still no timer. The kernel reports the change and kendra re-reads the file, up to 4096 bytes of it.
+If you write your own Vyom tiles, you don't need to do anything. A tile that already says `live = "file:..."` gets watched.
 
-Nothing changes in the config. If a tile already uses `live = "file:..."`, it follows the file now.
+If you're building something similar in GTK or PyGObject, here's the checklist I'd hand you:
 
-## The takeaway
+- When something other than your UI can change the state, let the kernel tell you. Don't poll.
+- Watch the **folder**, not the file. A file replaced by a rename is a new file with the old name.
+- Use `WATCH_MOVES` and check **both** paths the event gives you.
+- Group by folder, so each folder gets one monitor no matter how many files you care about.
+- Only redraw what someone can see, and go through `GLib.idle_add`.
+- Tie the monitors to the UI's life: start on open, cancel everything on close.
 
-Reading state on open is fine until something besides your UI can change that state. Then let the kernel tell you, and watch the folder rather than the file, because a file that gets replaced is a new file with the old name.
-
-## Also in this release
-
-v1.6.0 is only this change. The release before it, v1.5.0, made quick settings work next to other panels with Vyom 0.13. They open beside the launcher or any centred panel and stay on the workspace you opened them on, pausing the buds' Bluetooth listening and the chart's sampling while you're elsewhere. Opening a tile's details or the power menu closes quick settings first.
-
-kendra is at https://kendra.theyashsawarkar.dev/ and the code is at https://github.com/Theyashsawarkar/kendra.
+One thing I'm still weighing: if you've watched state files from a GTK app, did you ever find a case where a folder monitor with `WATCH_MOVES` still missed a change? I'd like to know which writer did it.
