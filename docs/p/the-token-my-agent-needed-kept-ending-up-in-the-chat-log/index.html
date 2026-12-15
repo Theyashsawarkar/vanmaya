@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The token my agent needed kept ending up in the chat log · Yash Sawarkar</title>
-<meta name="description" content="Agents need API tokens, and every way to give them one leaked it or failed. dvarapala 1.8.0 lets you type it into the approval window, and the agent never sees it.">
+<title>dvarapala 1.8.0: secrets for AI agents, kept out of chat</title>
+<meta name="description" content="Type an API token into dvarapala&#x27;s approval window. It&#x27;s saved to a 0600 file in your home, and the agent only hears &#x27;saved&#x27;, never the value.">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/the-token-my-agent-needed-kept-ending-up-in-the-chat-log/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="The token my agent needed kept ending up in the chat log">
-<meta property="og:description" content="Agents need API tokens, and every way to give them one leaked it or failed. dvarapala 1.8.0 lets you type it into the approval window, and the agent never sees it.">
+<meta property="og:title" content="My agent&#x27;s API token kept ending up in the chat log">
+<meta property="og:description" content="Type an API token into dvarapala&#x27;s approval window. It&#x27;s saved to a 0600 file in your home, and the agent only hears &#x27;saved&#x27;, never the value.">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/the-token-my-agent-needed-kept-ending-up-in-the-chat-log/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/the-token-my-agent-needed-kept-ending-up-in-the-chat-log.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/the-token-my-agent-needed-kept-ending-up-in-the-chat-log-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/the-token-my-agent-needed-kept-ending-up-in-the-chat-log.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/the-token-my-agent-needed-kept-ending-up-in-the-chat-log-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2027-01-08">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The token my agent needed kept ending up in the chat log", "description": "Agents need API tokens, and every way to give them one leaked it or failed. dvarapala 1.8.0 lets you type it into the approval window, and the agent never sees it.", "datePublished": "2027-01-08", "url": "https://blogs.theyashsawarkar.dev/p/the-token-my-agent-needed-kept-ending-up-in-the-chat-log/", "wordCount": 1137, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "The token my agent needed kept ending up in the chat log", "description": "dvarapala 1.8.0 lets an agent ask for a secret. You type it into the approval window, it's saved to a 0600 file, and the agent only hears 'saved'.", "datePublished": "2027-01-08", "url": "https://blogs.theyashsawarkar.dev/p/the-token-my-agent-needed-kept-ending-up-in-the-chat-log/", "wordCount": 1193, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -43,83 +43,45 @@
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="ai" aria-label="Search posts in AI agents">AI agents</button><button class="chip" type="button" data-tag="dvarapala" aria-label="Search posts tagged dvarapala">dvarapala</button></div>
   <h1>The token my agent needed kept ending up in the chat log</h1>
-  <p class="sub">Agents need API tokens, and every way to give them one leaked it or failed. dvarapala 1.8.0 lets you type it into the approval window, and the agent never sees it.</p>
-  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2027-01-08">8 Jan 2027</time> · 5 min read</span></div>
+  <p class="sub">dvarapala 1.8.0 lets an agent ask for a secret. You type it into the approval window, it&#x27;s saved to a 0600 file, and the agent only hears &#x27;saved&#x27;.</p>
+  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2027-01-08">8 Jan 2027</time> · 6 min read</span></div>
 </header>
 <div class="art-cover cover" style="background-image:url(/media/the-token-my-agent-needed-kept-ending-up-in-the-chat-log.png);view-transition-name:c-the-token-my-agent-needed-kept-ending-up-in-the-chat-log" role="img" aria-label="The token my agent needed kept ending up in the chat log"></div>
 
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#two-bad-places-to-put-a-token" data-h="two-bad-places-to-put-a-token">Two bad places to put a token</a><a href="#a-secret-is-one-more-thing-to-approve" data-h="a-secret-is-one-more-thing-to-approve">A secret is one more thing to approve</a><a href="#where-a-secret-is-allowed-to-land" data-h="where-a-secret-is-allowed-to-land">Where a secret is allowed to land</a><a href="#writing-it-without-leaving-it-lying-around" data-h="writing-it-without-leaving-it-lying-around">Writing it without leaving it lying around</a><a href="#what-the-agent-gets-back" data-h="what-the-agent-gets-back">What the agent gets back</a><a href="#the-limits" data-h="the-limits">The limits</a><a href="#what-id-tell-someone-building-agent-tools" data-h="what-id-tell-someone-building-agent-tools">What I&#x27;d tell someone building agent tools</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a></div></aside>
-  <div class="prose" id="prose"><p><a href="https://dvarapala.theyashsawarkar.dev/" rel="noopener">dvarapala</a> is the window I use when an AI agent needs commands it can't run itself, as root or as me. It shows each command with its reason. I tick the ones I want, and the agent gets the results back as JSON. It's also an MCP server, so Claude Code or any other MCP client can call it as a tool.</p>
-<p>But agents need things that aren't commands too: an API token to set up a service, a password for a tool's config.</p>
-<h2 id="two-bad-places-to-put-a-token">Two bad places to put a token</h2>
-<p>The ways open to an agent were bad. The first was to have the token pasted into the chat. That works, but now the token sits in the conversation's log, and in the model provider's.</p>
-<p>The second was for the agent to ask me to run something like this in a terminal:</p>
-<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code><span class="nb">read</span><span class="w"> </span>-s<span class="w"> </span>t<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">printf</span><span class="w"> </span>…<span class="w"> </span>&gt;<span class="w"> </span>file</code></pre>
-<p>That needs a terminal with a keyboard. An agent's <code>! command</code> doesn't have one, so it saved nothing. The token went into the chat anyway.</p>
-<h2 id="a-secret-is-one-more-thing-to-approve">A secret is one more thing to approve</h2>
-<p>The approval window already handled the hard part. It runs as a separate process the agent didn't start (a transient systemd user service with a clean environment), and nothing can inspect it (<code>PR_SET_DUMPABLE=0</code>). It's also where I type my sudo password. A token is the same kind of thing as that password: only I should type it, and it should go into something the agent can't read.</p>
-<p>So in 1.8.0 a request can carry <code>&quot;secrets&quot;</code> next to its commands (ADR 11). Here's the README's example, with <code>PATH</code> standing for a file inside your home and the card's text shortened:</p>
-<pre class="glass"><span class="lang">json</span><button class="copy" type="button">Copy</button><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">"requester"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Claude Code"</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Point the tools' sites at your domain."</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"secrets"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="p">{</span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PATH"</span><span class="p">,</span><span class="w"> </span><span class="nt">"what"</span><span class="p">:</span><span class="w"> </span><span class="s2">"DNS token"</span><span class="p">,</span>
-<span class="w">     </span><span class="nt">"why"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Edit DNS for your domain"</span><span class="p">}</span>
-<span class="w">  </span><span class="p">],</span>
-<span class="w">  </span><span class="nt">"commands"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="p">{</span><span class="nt">"cmd"</span><span class="p">:</span><span class="w"> </span><span class="s2">"test -s PATH"</span><span class="p">,</span><span class="w"> </span><span class="nt">"why"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Check it's there"</span><span class="p">,</span><span class="w"> </span><span class="nt">"as"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user"</span><span class="p">}</span>
-<span class="w">  </span><span class="p">]</span>
-<span class="p">}</span></code></pre>
-<p>Each secret gets a SECRET card in the window, in the theme's warning colour. The card has a hidden field, shows the file the secret will be saved to, and says the agent never sees it. The button says what will happen: "Save 1 secret", or "Save 1 secret and run 2 selected". A request can be secrets alone. From a shell, the one-off form is:</p>
-<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>dvarapala<span class="w"> </span>--secret<span class="w"> </span>PATH<span class="w"> </span>--what<span class="w"> </span>…<span class="w"> </span>--why<span class="w"> </span>…</code></pre>
-<h2 id="where-a-secret-is-allowed-to-land">Where a secret is allowed to land</h2>
-<p>The agent picks the path, so <code>lib/secretfile.py</code> checks it. It refuses a path outside my home (it reads the home from the passwd database, not the environment). It also refuses a path through a symbolic link, a path to something that exists and isn't a regular file of mine, and anything inside a git working tree. That last rule keeps a token from being committed by accident.</p>
-<p>The git check doesn't run git:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">_git_tree</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Whether `path` is inside a git working tree: a `.git` (a folder, or the</span>
-<span class="sd">    file a worktree has) in its folder or any folder above. Git itself isn't</span>
-<span class="sd">    run: in a folder the agent picked, its config could run code."""</span>
-    <span class="n">probe</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">lexists</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="s2">".git"</span><span class="p">)):</span>
-            <span class="k">return</span> <span class="kc">True</span>
-        <span class="n">up</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">up</span> <span class="o">==</span> <span class="n">probe</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">probe</span> <span class="o">=</span> <span class="n">up</span></code></pre>
-<p>The agent chose that folder, and a repository's config can run code. Walking up the folders and looking for <code>.git</code> runs nothing.</p>
-<h2 id="writing-it-without-leaving-it-lying-around">Writing it without leaving it lying around</h2>
-<p>This is the save, after the path check:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code>    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">made</span><span class="p">):</span>
-        <span class="n">os</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="mo">0o700</span><span class="p">)</span>
-    <span class="n">fd</span><span class="p">,</span> <span class="n">tmp</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkstemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">".dvarapala-"</span><span class="p">,</span> <span class="nb">dir</span><span class="o">=</span><span class="n">folder</span><span class="p">)</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">os</span><span class="o">.</span><span class="n">fchmod</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-            <span class="n">f</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">fsync</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
-        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">norm</span><span class="p">)</span>
-    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">tmp</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-            <span class="k">pass</span>
-        <span class="k">raise</span></code></pre>
-<p>Any folders it creates are 0700. The file is set to 0600 before a single byte goes in, then flushed and renamed over the old one, so the file is always replaced whole. If anything fails, the temporary file is removed. Before that, the value loses the newline a paste brings along. An empty field counts as declined, and anything over 64 KB is refused.</p>
-<p>Order matters as well. The window saves the secrets as me, before any command runs. If one can't be saved, no command runs, because the commands may need it.</p>
-<h2 id="what-the-agent-gets-back">What the agent gets back</h2>
-<p>The field is cleared once it's read. For each secret, the agent's result has its index, its path, what it is, and a state: <code>saved</code>, <code>declined</code>, <code>failed</code> (with the error) or <code>not_run</code>. It never contains the value. My request log keeps the path and the state, and no log has the value. The agent's commands read the secret from the file.</p>
-<p>Agents also have to know to ask this way. The MCP tool's description and <code>dvarapala --help</code> both tell them never to ask for a secret in the chat.</p>
-<h2 id="the-limits">The limits</h2>
-<p>Until it's written, the value sits in the window's memory. That process is already protected against being read (<code>PR_SET_DUMPABLE=0</code>). A program that is already running as me and actively malicious could draw a fake window and collect what I type. That's true of every password prompt on a Linux desktop, and dvarapala doesn't claim otherwise.</p>
-<p>In 1.8.0 a request with secrets can only be answered on the laptop. The secret is typed into this window, so the request isn't offered to the phone through <a href="https://github.com/Theyashsawarkar/ekatva" rel="noopener">ekatva</a>. The changelog's unreleased section already changes that: the phone gets a request for a secret too (what it is, why, where it goes, never a value). ekatva sends what you type there back to this window only, and it's saved exactly as if you'd typed it here.</p>
-<h2 id="what-id-tell-someone-building-agent-tools">What I'd tell someone building agent tools</h2>
-<p>If an agent needs a secret, it needs to know where the file is. It doesn't need the value. Let the human type the secret somewhere the agent can't read, and send the agent a word about how it went.</p>
-<p>The code is on <a href="https://github.com/Theyashsawarkar/dvarapala" rel="noopener">GitHub</a>, and the decision is written up as ADR 11.</p>
-<h2 id="also-in-this-release">Also in this release</h2>
-<ul><li>The Run button says what it will do: "Save 1 secret", "Save 1 secret and run 2 selected".</li><li>The website moved to <a href="https://dvarapala.theyashsawarkar.dev/" rel="noopener">dvarapala.theyashsawarkar.dev</a>. Every Vayu tool's site has its own address now, and the old github.io links redirect. The site builder is one copy again for every tool, after drifting into five.</li><li>Darpaṇa joins the family list on the website.</li></ul></div>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#where-a-pasted-token-ends-up" data-h="where-a-pasted-token-ends-up">Where a pasted token ends up</a><a href="#the-dead-end" data-h="the-dead-end">The dead end</a><a href="#the-turn-a-secret-is-one-more-thing-to-approve" data-h="the-turn-a-secret-is-one-more-thing-to-approve">The turn: a secret is one more thing to approve</a><a href="#what-happens-to-the-value" data-h="what-happens-to-the-value">What happens to the value</a><a href="#what-it-doesnt-solve" data-h="what-it-doesnt-solve">What it doesn&#x27;t solve</a><a href="#smaller-things" data-h="smaller-things">Smaller things</a><a href="#the-takeaway" data-h="the-takeaway">The takeaway</a></div></aside>
+  <div class="prose" id="prose"><p>I had a careful plan for giving my agent an API token. It would ask me to run <code>read -s t &amp;&amp; printf … &gt; file</code> myself, so the token would go from my keyboard into a file and never into the chat. The agent ran it as a <code>! command</code>, and nothing was saved. That command has no terminal and no keyboard, so <code>read -s</code> had nothing to read. So I pasted the token into the chat after all.</p>
+<p>That's where this release started. If you run AI agents on your own machine, you've probably done the same thing at least once.</p>
+<h2 id="where-a-pasted-token-ends-up">Where a pasted token ends up</h2>
+<p>Agents need secrets. One needs an API token to set up a service, another needs a password for a tool's config. The easy way is to paste it into the conversation, and it works. It also means the token is now in the conversation's log and in the model provider's log. You can't take it back out of either.</p>
+<p>The real culprit is the chat log. Everything you hand the agent goes there, and that includes secrets.</p>
+<h2 id="the-dead-end">The dead end</h2>
+<p>The <code>read -s</code> trick looked right. The value goes straight from the keyboard into a file and the agent never sees it. On paper it's the textbook way to take a secret in a shell.</p>
+<p>But it needs a terminal with a keyboard on the other end, and an agent's <code>! command</code> doesn't have one. The command ran, read nothing, wrote nothing, and I was back to pasting. Any fix that depends on the user having a real terminal at that moment fails in exactly the situation it was built for.</p>
+<h2 id="the-turn-a-secret-is-one-more-thing-to-approve">The turn: a secret is one more thing to approve</h2>
+<p>dvarapala already had a window for this kind of job. It's the window an agent uses to ask for commands it can't run itself, as root or as the user. Each command is shown with its reason, you tick the ones you want, and the agent gets the results back as JSON. It's also an MCP server (<code>dvarapala --mcp</code>), so Claude Code or any other MCP client can call it as a tool.</p>
+<p>That window is a separate process the agent didn't start: a transient systemd user service with a clean environment. It's already where the sudo password gets typed, and it can't be inspected (<code>PR_SET_DUMPABLE=0</code>). So it was already the place where secrets get typed safely. The token just needed to go there too.</p>
+<p>In 1.8.0 a request can carry <code>secrets</code>. For each one, the agent gives the file to save it to, what it is and why it's needed. The window shows a SECRET card for each secret, in the theme's warning colour, with a hidden field, the file it will be saved to, and a note that the agent never sees it. The button says what will happen, for example "Save 1 secret" or "Save 1 secret and run 2 selected".</p>
+<p>A request can also be secrets alone. The one-off form looks like this:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>dvarapala<span class="w"> </span>--secret<span class="w"> </span>~/.config/dns/token<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--what<span class="w"> </span><span class="s2">"DNS API token"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--why<span class="w"> </span><span class="s2">"to edit DNS for your domain"</span></code></pre>
+<p>The README's example asks for a DNS token to edit DNS for your domain, plus a <code>test -s</code> command to check that the file is there:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code><span class="nb">test</span><span class="w"> </span>-s<span class="w"> </span>~/.config/dns/token</code></pre>
+<p>After that, the agent's commands read the secret from the file. The agent knows the path and nothing else.</p>
+<h2 id="what-happens-to-the-value">What happens to the value</h2>
+<p>This is the part I was most careful about, because a secret file is easy to get wrong.</p>
+<ul><li><strong>Saved before anything runs, as you.</strong> The window saves each secret before any command runs. New folders are created 0700 and the file is 0600.</li><li><strong>Written so it can't half-exist.</strong> The secret goes into a temporary file that's set to 0600 <em>before</em> anything is written. It's flushed and fsynced, then renamed over the old file. If anything fails, the temporary file is removed.</li><li><strong>Only where it belongs.</strong> A secret can only be saved inside your home. It can't go inside a git working tree, through a symbolic link, or over anything that isn't a regular file you own. The home directory comes from the passwd database, not the environment.</li><li><strong>No git, on purpose.</strong> The git-tree check looks for a <code>.git</code> in the file's folder or any folder above it. It doesn't run git, because in a folder the agent picked, git's config could run code.</li><li><strong>Tidy values.</strong> A pasted value loses its trailing newline and surrounding spaces. An empty secret counts as declined, and a value over 64 KB is refused.</li><li><strong>All or nothing.</strong> If a secret can't be saved, no command runs, because those commands might need it.</li><li><strong>Gone from the window.</strong> The field is cleared once it's read. Until the value is written it stays in the window's memory, and that memory is already protected from being read.</li></ul>
+<p>For each secret, the agent's result says only <code>saved</code>, <code>declined</code>, <code>failed</code> (with the reason) or <code>not_run</code>. It never contains the value. <code>requests.jsonl</code> keeps the path and the state, and no log has the value.</p>
+<p>Agents are also told, in the MCP tool and in <code>--help</code>, never to ask for a secret in the chat. The safe path only helps if the agent knows it's there.</p>
+<h2 id="what-it-doesnt-solve">What it doesn't solve</h2>
+<p>A malicious program already running as you could draw a lookalike window. That's true of every password prompt on a Linux desktop, and this one is no exception. dvarapala keeps secrets out of the chat and out of the agent's hands. It doesn't protect you from malware that's already on your machine.</p>
+<p>In 1.8.0, requests with secrets are answered on the laptop only and aren't sent to the phone, because the secret is typed into this window. Since then, in the unreleased changes, secrets can be answered from the phone with ekatva. The phone is shown what the secret is, why it's needed and where it goes, never a value. The value you type there comes back to this window only and is saved as if you'd typed it here.</p>
+<h2 id="smaller-things">Smaller things</h2>
+<p>The website moved to <a href="https://dvarapala.theyashsawarkar.dev/" rel="noopener">dvarapala.theyashsawarkar.dev</a>, and old github.io links redirect. The site builder had drifted into five copies and is now one copy again for every tool. Darpaṇa has also joined the family list on the site.</p>
+<h2 id="the-takeaway">The takeaway</h2>
+<p>An agent needs to know where the secret file is, not what's in it. Once you see it that way, the design follows: the user types the value somewhere the agent can't reach, it goes straight to a locked-down file, and the agent gets back one word.</p>
+<p>If your agents need tokens today, how do you get the tokens to them? I'd really like to know whether anyone has found a way that doesn't go through the chat.</p></div>
   <div></div>
 </div>
 </article>

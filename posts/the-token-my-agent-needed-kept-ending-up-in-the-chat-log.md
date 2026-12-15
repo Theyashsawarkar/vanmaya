@@ -1,123 +1,83 @@
 +++
 title = "The token my agent needed kept ending up in the chat log"
-summary = "Agents need API tokens, and every way to give them one leaked it or failed. dvarapala 1.8.0 lets you type it into the approval window, and the agent never sees it."
+summary = "dvarapala 1.8.0 lets an agent ask for a secret. You type it into the approval window, it's saved to a 0600 file, and the agent only hears 'saved'."
 date = 2027-01-08
 category = "ai"
+seo_title = "dvarapala 1.8.0: secrets for AI agents, kept out of chat"
+description = "Type an API token into dvarapala's approval window. It's saved to a 0600 file in your home, and the agent only hears 'saved', never the value."
+og_title = "My agent's API token kept ending up in the chat log"
+og = "the-token-my-agent-needed-kept-ending-up-in-the-chat-log-og.png"
 tool = "dvarapala"
 cover = "the-token-my-agent-needed-kept-ending-up-in-the-chat-log.png"
 +++
-[dvarapala](https://dvarapala.theyashsawarkar.dev/) is the window I use when an AI agent needs commands it can't run itself, as root or as me. It shows each command with its reason. I tick the ones I want, and the agent gets the results back as JSON. It's also an MCP server, so Claude Code or any other MCP client can call it as a tool.
+I had a careful plan for giving my agent an API token. It would ask me to run `read -s t && printf … > file` myself, so the token would go from my keyboard into a file and never into the chat. The agent ran it as a `! command`, and nothing was saved. That command has no terminal and no keyboard, so `read -s` had nothing to read. So I pasted the token into the chat after all.
 
-But agents need things that aren't commands too: an API token to set up a service, a password for a tool's config.
+That's where this release started. If you run AI agents on your own machine, you've probably done the same thing at least once.
 
-## Two bad places to put a token
+## Where a pasted token ends up
 
-The ways open to an agent were bad. The first was to have the token pasted into the chat. That works, but now the token sits in the conversation's log, and in the model provider's.
+Agents need secrets. One needs an API token to set up a service, another needs a password for a tool's config. The easy way is to paste it into the conversation, and it works. It also means the token is now in the conversation's log and in the model provider's log. You can't take it back out of either.
 
-The second was for the agent to ask me to run something like this in a terminal:
+The real culprit is the chat log. Everything you hand the agent goes there, and that includes secrets.
 
-```sh
-read -s t && printf … > file
-```
+## The dead end
 
-That needs a terminal with a keyboard. An agent's `! command` doesn't have one, so it saved nothing. The token went into the chat anyway.
+The `read -s` trick looked right. The value goes straight from the keyboard into a file and the agent never sees it. On paper it's the textbook way to take a secret in a shell.
 
-## A secret is one more thing to approve
+But it needs a terminal with a keyboard on the other end, and an agent's `! command` doesn't have one. The command ran, read nothing, wrote nothing, and I was back to pasting. Any fix that depends on the user having a real terminal at that moment fails in exactly the situation it was built for.
 
-The approval window already handled the hard part. It runs as a separate process the agent didn't start (a transient systemd user service with a clean environment), and nothing can inspect it (`PR_SET_DUMPABLE=0`). It's also where I type my sudo password. A token is the same kind of thing as that password: only I should type it, and it should go into something the agent can't read.
+## The turn: a secret is one more thing to approve
 
-So in 1.8.0 a request can carry `"secrets"` next to its commands (ADR 11). Here's the README's example, with `PATH` standing for a file inside your home and the card's text shortened:
+dvarapala already had a window for this kind of job. It's the window an agent uses to ask for commands it can't run itself, as root or as the user. Each command is shown with its reason, you tick the ones you want, and the agent gets the results back as JSON. It's also an MCP server (`dvarapala --mcp`), so Claude Code or any other MCP client can call it as a tool.
 
-```json
-{
-  "requester": "Claude Code",
-  "reason": "Point the tools' sites at your domain.",
-  "secrets": [
-    {"path": "PATH", "what": "DNS token",
-     "why": "Edit DNS for your domain"}
-  ],
-  "commands": [
-    {"cmd": "test -s PATH", "why": "Check it's there", "as": "user"}
-  ]
-}
-```
+That window is a separate process the agent didn't start: a transient systemd user service with a clean environment. It's already where the sudo password gets typed, and it can't be inspected (`PR_SET_DUMPABLE=0`). So it was already the place where secrets get typed safely. The token just needed to go there too.
 
-Each secret gets a SECRET card in the window, in the theme's warning colour. The card has a hidden field, shows the file the secret will be saved to, and says the agent never sees it. The button says what will happen: "Save 1 secret", or "Save 1 secret and run 2 selected". A request can be secrets alone. From a shell, the one-off form is:
+In 1.8.0 a request can carry `secrets`. For each one, the agent gives the file to save it to, what it is and why it's needed. The window shows a SECRET card for each secret, in the theme's warning colour, with a hidden field, the file it will be saved to, and a note that the agent never sees it. The button says what will happen, for example "Save 1 secret" or "Save 1 secret and run 2 selected".
+
+A request can also be secrets alone. The one-off form looks like this:
 
 ```sh
-dvarapala --secret PATH --what … --why …
+dvarapala --secret ~/.config/dns/token \
+  --what "DNS API token" \
+  --why "to edit DNS for your domain"
 ```
 
-## Where a secret is allowed to land
+The README's example asks for a DNS token to edit DNS for your domain, plus a `test -s` command to check that the file is there:
 
-The agent picks the path, so `lib/secretfile.py` checks it. It refuses a path outside my home (it reads the home from the passwd database, not the environment). It also refuses a path through a symbolic link, a path to something that exists and isn't a regular file of mine, and anything inside a git working tree. That last rule keeps a token from being committed by accident.
-
-The git check doesn't run git:
-
-```python
-def _git_tree(path):
-    """Whether `path` is inside a git working tree: a `.git` (a folder, or the
-    file a worktree has) in its folder or any folder above. Git itself isn't
-    run: in a folder the agent picked, its config could run code."""
-    probe = os.path.dirname(path)
-    while True:
-        if os.path.lexists(os.path.join(probe, ".git")):
-            return True
-        up = os.path.dirname(probe)
-        if up == probe:
-            return False
-        probe = up
+```sh
+test -s ~/.config/dns/token
 ```
 
-The agent chose that folder, and a repository's config can run code. Walking up the folders and looking for `.git` runs nothing.
+After that, the agent's commands read the secret from the file. The agent knows the path and nothing else.
 
-## Writing it without leaving it lying around
+## What happens to the value
 
-This is the save, after the path check:
+This is the part I was most careful about, because a secret file is easy to get wrong.
 
-```python
-    for d in reversed(made):
-        os.mkdir(d, 0o700)
-    fd, tmp = tempfile.mkstemp(prefix=".dvarapala-", dir=folder)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(value)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, norm)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-```
+- **Saved before anything runs, as you.** The window saves each secret before any command runs. New folders are created 0700 and the file is 0600.
+- **Written so it can't half-exist.** The secret goes into a temporary file that's set to 0600 *before* anything is written. It's flushed and fsynced, then renamed over the old file. If anything fails, the temporary file is removed.
+- **Only where it belongs.** A secret can only be saved inside your home. It can't go inside a git working tree, through a symbolic link, or over anything that isn't a regular file you own. The home directory comes from the passwd database, not the environment.
+- **No git, on purpose.** The git-tree check looks for a `.git` in the file's folder or any folder above it. It doesn't run git, because in a folder the agent picked, git's config could run code.
+- **Tidy values.** A pasted value loses its trailing newline and surrounding spaces. An empty secret counts as declined, and a value over 64 KB is refused.
+- **All or nothing.** If a secret can't be saved, no command runs, because those commands might need it.
+- **Gone from the window.** The field is cleared once it's read. Until the value is written it stays in the window's memory, and that memory is already protected from being read.
 
-Any folders it creates are 0700. The file is set to 0600 before a single byte goes in, then flushed and renamed over the old one, so the file is always replaced whole. If anything fails, the temporary file is removed. Before that, the value loses the newline a paste brings along. An empty field counts as declined, and anything over 64 KB is refused.
+For each secret, the agent's result says only `saved`, `declined`, `failed` (with the reason) or `not_run`. It never contains the value. `requests.jsonl` keeps the path and the state, and no log has the value.
 
-Order matters as well. The window saves the secrets as me, before any command runs. If one can't be saved, no command runs, because the commands may need it.
+Agents are also told, in the MCP tool and in `--help`, never to ask for a secret in the chat. The safe path only helps if the agent knows it's there.
 
-## What the agent gets back
+## What it doesn't solve
 
-The field is cleared once it's read. For each secret, the agent's result has its index, its path, what it is, and a state: `saved`, `declined`, `failed` (with the error) or `not_run`. It never contains the value. My request log keeps the path and the state, and no log has the value. The agent's commands read the secret from the file.
+A malicious program already running as you could draw a lookalike window. That's true of every password prompt on a Linux desktop, and this one is no exception. dvarapala keeps secrets out of the chat and out of the agent's hands. It doesn't protect you from malware that's already on your machine.
 
-Agents also have to know to ask this way. The MCP tool's description and `dvarapala --help` both tell them never to ask for a secret in the chat.
+In 1.8.0, requests with secrets are answered on the laptop only and aren't sent to the phone, because the secret is typed into this window. Since then, in the unreleased changes, secrets can be answered from the phone with ekatva. The phone is shown what the secret is, why it's needed and where it goes, never a value. The value you type there comes back to this window only and is saved as if you'd typed it here.
 
-## The limits
+## Smaller things
 
-Until it's written, the value sits in the window's memory. That process is already protected against being read (`PR_SET_DUMPABLE=0`). A program that is already running as me and actively malicious could draw a fake window and collect what I type. That's true of every password prompt on a Linux desktop, and dvarapala doesn't claim otherwise.
+The website moved to [dvarapala.theyashsawarkar.dev](https://dvarapala.theyashsawarkar.dev/), and old github.io links redirect. The site builder had drifted into five copies and is now one copy again for every tool. Darpaṇa has also joined the family list on the site.
 
-In 1.8.0 a request with secrets can only be answered on the laptop. The secret is typed into this window, so the request isn't offered to the phone through [ekatva](https://github.com/Theyashsawarkar/ekatva). The changelog's unreleased section already changes that: the phone gets a request for a secret too (what it is, why, where it goes, never a value). ekatva sends what you type there back to this window only, and it's saved exactly as if you'd typed it here.
+## The takeaway
 
-## What I'd tell someone building agent tools
+An agent needs to know where the secret file is, not what's in it. Once you see it that way, the design follows: the user types the value somewhere the agent can't reach, it goes straight to a locked-down file, and the agent gets back one word.
 
-If an agent needs a secret, it needs to know where the file is. It doesn't need the value. Let the human type the secret somewhere the agent can't read, and send the agent a word about how it went.
-
-The code is on [GitHub](https://github.com/Theyashsawarkar/dvarapala), and the decision is written up as ADR 11.
-
-## Also in this release
-
-- The Run button says what it will do: "Save 1 secret", "Save 1 secret and run 2 selected".
-- The website moved to [dvarapala.theyashsawarkar.dev](https://dvarapala.theyashsawarkar.dev/). Every Vayu tool's site has its own address now, and the old github.io links redirect. The site builder is one copy again for every tool, after drifting into five.
-- Darpaṇa joins the family list on the website.
+If your agents need tokens today, how do you get the tokens to them? I'd really like to know whether anyone has found a way that doesn't go through the chat.
