@@ -1,27 +1,40 @@
 +++
-title = "Publishing a site to S3 and CloudFront with no AWS keys in the repo"
-summary = "dvara's website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys."
+title = "My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo"
+summary = "A short GitHub Actions workflow publishes a static site to a shared S3 bucket behind CloudFront. It uses OIDC instead of stored keys and checks the hostname before running sync --delete."
 date = 2026-12-18
 category = "cloud"
 series = "aws"
+seo_title = "S3 + CloudFront deploys from GitHub Actions with OIDC"
+description = "A GitHub Actions workflow that deploys a static site to S3 + CloudFront via OIDC: no stored AWS keys, and a hostname check before sync --delete."
+og_title = "Deploy to S3 and CloudFront from GitHub with no AWS keys"
+og = "publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in-og.png"
 tool = "dvara"
 cover = "publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png"
 +++
-dvara's website now gets published to AWS on every push to main. The files go to S3, CloudFront serves them, and the cache refreshes on its own. There are no AWS keys anywhere in the repository, not even as an encrypted Actions secret. This post covers how that works and the two small checks in the shell step that keep it from writing anywhere it shouldn't.
+The repo for dvara's website holds no AWS keys at all. It has 3 Actions variables, none of them secret. Every push to main that touches the site still uploads it to S3 and clears the CloudFront cache. Each run borrows short-lived credentials through GitHub OIDC and lets go of them when it ends.
 
-Some background: dvara is the app launcher for [Vyom](https://github.com/Theyashsawarkar/vyom), my set of keyboard-driven panels for Wayland. Its website has been built from the README, the changelog and the ADRs by `scripts/build-site.py` since v0.1.5, and CI fails if the committed `docs/` doesn't match what the builder would produce. So by the time anything lands on main, `docs/` is the finished site, and publishing it only means copying that folder somewhere.
+Here's the whole workflow and the reasons behind each part. You can copy it.
 
-## The usual way to give CI access to AWS
+## What's being published
 
-A CI job that writes to an S3 bucket needs AWS credentials. The common approach is to create an access key for an IAM user and paste it into the repo's secrets. That key lives until somebody rotates it, and anything that can read the secret can use it.
+dvara is the app launcher for Vyom, a set of keyboard-driven panels for Wayland. Since v0.1.5, `scripts/build-site.py` has built the website from the README, the changelog and the ADRs. It writes the result to `docs/`, and CI checks that the committed `docs/` is up to date. So the deploy has a simple job: take `docs/` as it is and put it online.
 
-This workflow doesn't work that way. It asks GitHub for an OIDC token for the run, and `aws-actions/configure-aws-credentials` exchanges that token for short-lived credentials on a role. The repo only keeps three Actions *variables*, and none of them is secret: the role to assume, the bucket and the CloudFront distribution.
+The site lives in a sites bucket that it shares with other sites. Each site sits under its own hostname prefix. `docs/CNAME` names the host, which here is `dvara.theyashsawarkar.dev`.
+
+## The key I didn't want
+
+The usual way to do this is to create an IAM user, generate an access key and paste it into the repo's secrets. That works. But then a long-lived credential sits in the repo's secrets, and it keeps working until somebody remembers to rotate it. The CI job doesn't need to *own* a key. It only needs to reach my AWS account for the length of a run.
+
+GitHub OIDC handles that. The workflow asks GitHub for an OIDC token for this run. `aws-actions/configure-aws-credentials` trades that token for short-lived credentials on an IAM role. The role's trust policy on the AWS side decides who may assume it. GitHub stores no AWS credentials anywhere.
 
 ## The workflow
 
-This is the whole thing, `.github/workflows/site-aws.yml`:
+This is the whole file, `.github/workflows/site-aws.yml`:
 
 ```yaml
+# Publishes docs/ to the sites on AWS (S3 + CloudFront), at the host in docs/CNAME.
+# The AWS role, bucket and distribution come from this repo's Actions variables
+# AWS_SITES_ROLE, SITES_BUCKET and SITES_DISTRIBUTION (no keys: GitHub OIDC).
 name: site
 on:
   push:
@@ -43,59 +56,60 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_SITES_ROLE }}
           aws-region: ap-south-1
+      - name: Upload docs/ and refresh the cache
+        env:
+          BUCKET: ${{ vars.SITES_BUCKET }}
+          DIST: ${{ vars.SITES_DISTRIBUTION }}
+        run: |
+          host=$(tr -d '[:space:]' < docs/CNAME)
+          case "$host" in *.theyashsawarkar.dev) ;; *) echo "docs/CNAME is not a theyashsawarkar.dev host: $host"; exit 1;; esac
+          aws s3 sync docs/ "s3://$BUCKET/$host/" --delete --exclude CNAME --exclude .nojekyll
+          aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/$host/*" --query Invalidation.Id --output text
 ```
 
-A few lines in there do the important work.
+It's short, but most of its lines are there for a reason.
 
-`id-token: write` lets the job request an OIDC token. Without it, `configure-aws-credentials` has nothing to exchange. Next to it, `contents: read` keeps the job's GitHub token read-only, because a deploy job has no reason to push.
+## Why each part is there
 
-The `paths` filter means a commit that only touches Python code doesn't redeploy the site. The job runs when `docs/` changes or when the workflow itself changes, and `workflow_dispatch` lets me start it by hand.
+**The trigger.** The workflow runs on a push to main, but only when something under `docs/**` or the workflow file itself has changed. A change to the Rust code doesn't redeploy an unchanged site. `workflow_dispatch` lets me start it by hand when I need to.
 
-`concurrency` with `cancel-in-progress: false` puts deploys in a queue. When two pushes land close together, the second run waits for the first one to finish and doesn't cut it off halfway through a sync.
+**The permissions.** `contents: read` lets the job check out the repo. `id-token: write` lets it ask GitHub for the OIDC token. Without that line the credentials step has nothing to trade. Nothing else is granted.
 
-## Where the files go
+**Concurrency.** Deploys share the group `site-aws` with `cancel-in-progress: false`. If I push twice in a row, the second run waits for the first instead of cancelling it partway through. I don't want a sync stopped halfway, because that would leave some files new and others old.
 
-The real work happens in one shell step:
+**The variables are `vars`, not `secrets`.** The role ARN, the bucket name and the distribution ID are identifiers, not credentials. Knowing them doesn't let anyone in, because the role's trust policy decides who may assume the role. Keeping them in variables also shows them in the logs, which helps when something goes wrong.
+
+## The line that guards the bucket
+
+This is the part I'd point a friend to first.
+
+`aws s3 sync --delete` makes the destination match the source exactly. Anything in the destination that isn't in `docs/` gets deleted. That's what you want when it's aimed at the right prefix. Since the bucket is shared, though, a bad hostname would be a problem. An empty `CNAME`, or a stray value, would aim `--delete` at another site's files or at the bucket root.
+
+So the host gets cleaned and checked before anything calls AWS:
 
 ```sh
 host=$(tr -d '[:space:]' < docs/CNAME)
 case "$host" in *.theyashsawarkar.dev) ;; *) echo "docs/CNAME is not a theyashsawarkar.dev host: $host"; exit 1;; esac
-aws s3 sync docs/ "s3://$BUCKET/$host/" --delete --exclude CNAME --exclude .nojekyll
-aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/$host/*" --query Invalidation.Id --output text
 ```
 
-The bucket is a shared sites bucket, and each site gets its own prefix named after its hostname. The hostname comes from a file that already existed, `docs/CNAME`, which contains one line:
+`tr -d '[:space:]'` removes all whitespace, including a trailing newline left by an editor. The `case` lets only `*.theyashsawarkar.dev` hosts through. Anything else stops the job before the sync runs. An empty string doesn't match the pattern either, so an empty `CNAME` can't turn into a sync to `s3://$BUCKET//`.
 
-```
-dvara.theyashsawarkar.dev
-```
+The sync also skips `CNAME` and `.nojekyll`. Those files only matter to GitHub Pages, and they don't belong in the bucket.
 
-That means the site's domain is written in exactly one place. The workflow doesn't hardcode it and doesn't need a variable for it. It reads the file and strips any whitespace so a trailing newline doesn't end up in the S3 key.
+## Invalidate only your own path
 
-`--delete` makes the bucket prefix match `docs/` exactly: a page I remove from the site also disappears from S3. `CNAME` and `.nojekyll` are files only GitHub Pages cares about, so they stay out of the bucket.
+The last command clears the CloudFront cache for `/$host/*`, not `/*`. Other sites share the same distribution, so a `/*` invalidation would throw away their cached files too. Every deploy of this site would then slow down sites that didn't change. Limiting it to the host's prefix means each site only clears its own cache.
 
-## Two guards in four lines
+## Setting it up yourself
 
-When several sites share a bucket, the scary failure is one site writing over another. Two details in that step prevent it.
+The AWS side, in short:
 
-The first is the `case` line. If `docs/CNAME` contains anything other than a `*.theyashsawarkar.dev` host, the job prints the bad value and exits before it calls AWS. An empty file, a typo or a pasted URL can't send `sync --delete` to the wrong prefix. An empty host would be the worst case, because the target would become the bucket root.
+- an OIDC identity provider for GitHub in your account
+- an IAM role whose trust policy accepts tokens from your repo (and ideally only from `main`)
+- a policy on that role that lets it sync into the bucket and create invalidations on the distribution
 
-The second is the invalidation path. It's `/$host/*` and not `/*`, so publishing dvara only refreshes dvara's pages in CloudFront and leaves the cache for every other site in the distribution alone.
+The GitHub side is the 3 Actions variables: `AWS_SITES_ROLE`, `SITES_BUCKET` and `SITES_DISTRIBUTION`. Then copy the workflow above and change the hostname pattern to your own domain.
 
-## What it changed
+## The takeaway
 
-The repo's side of the deploy is now everything shown above: one workflow file, three non-secret variables and the existing `docs/CNAME`. Nothing in the repo needs rotating, and none of it gives AWS access if it leaks, because the credentials only exist during a run.
-
-The other half doesn't live in this repo. In AWS, the role's trust policy decides which GitHub repository and branch are allowed to assume it, and the role's permissions decide what it can touch. The workflow can only ask. That's also where to look first if the `configure-aws-credentials` step ever fails.
-
-If a CI job only needs to reach your cloud account, give it a role to assume, not a key to hold.
-
-## Also in this release
-
-- **Spatial look in the launcher**: the dock's apps are now borderless glass tiles with 20 px corners.
-- **The website takes Vayu's Spatial look**: graphite glass, a floating navigation bar, near-white for links and the main button, and the tool's own colour kept for its signature. No more all-caps labels.
-- **Closer to Vayu's own site**: the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, the current page shown as a white pill, glass "On this page" and footer panels, and releases as cards.
-- **New screenshots** in the Spatial look, taken with made-up demo data, saved as WebP so they stay sharp on high-density screens.
-- pranali joins the family list in the website footer, and the site builder passes ruff.
-
-dvara is on GitHub at [Theyashsawarkar/dvara](https://github.com/Theyashsawarkar/dvara), and its site is at [dvara.theyashsawarkar.dev](https://dvara.theyashsawarkar.dev/).
+If a CI job only needs to reach your cloud account, give it a role to assume, not a key to hold. And if a job runs `sync --delete` against shared storage, check the path before you let it run.

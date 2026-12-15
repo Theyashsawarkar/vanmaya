@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Publishing a site to S3 and CloudFront with no AWS keys in the repo · Yash Sawarkar</title>
-<meta name="description" content="dvara&#x27;s website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys.">
+<title>S3 + CloudFront deploys from GitHub Actions with OIDC</title>
+<meta name="description" content="A GitHub Actions workflow that deploys a static site to S3 + CloudFront via OIDC: no stored AWS keys, and a hostname check before sync --delete.">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Publishing a site to S3 and CloudFront with no AWS keys in the repo">
-<meta property="og:description" content="dvara&#x27;s website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys.">
+<meta property="og:title" content="Deploy to S3 and CloudFront from GitHub with no AWS keys">
+<meta property="og:description" content="A GitHub Actions workflow that deploys a static site to S3 + CloudFront via OIDC: no stored AWS keys, and a hostname check before sync --delete.">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2026-12-18">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Publishing a site to S3 and CloudFront with no AWS keys in the repo", "description": "dvara's website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys.", "datePublished": "2026-12-18", "url": "https://blogs.theyashsawarkar.dev/p/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in/", "wordCount": 1043, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo", "description": "A short GitHub Actions workflow publishes a static site to a shared S3 bucket behind CloudFront. It uses OIDC instead of stored keys and checks the hostname before running sync --delete.", "datePublished": "2026-12-18", "url": "https://blogs.theyashsawarkar.dev/p/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in/", "wordCount": 1062, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -39,25 +39,31 @@
   <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </nav>
 <main class="wrap" id="main" tabindex="-1">
-<article class="post" data-slug="publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in" data-title="Publishing a site to S3 and CloudFront with no AWS keys in the repo">
+<article class="post" data-slug="publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in" data-title="My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo">
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="cloud" aria-label="Search posts in Cloud &amp; DevOps">Cloud &amp; DevOps</button><button class="chip" type="button" data-tag="dvara" aria-label="Search posts tagged dvara">dvara</button></div>
-  <h1>Publishing a site to S3 and CloudFront with no AWS keys in the repo</h1>
-  <p class="sub">dvara&#x27;s website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys.</p>
+  <h1>My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo</h1>
+  <p class="sub">A short GitHub Actions workflow publishes a static site to a shared S3 bucket behind CloudFront. It uses OIDC instead of stored keys and checks the hostname before running sync --delete.</p>
   <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-18">18 Dec 2026</time> · 5 min read</span></div>
 </header>
-<div class="art-cover cover" style="background-image:url(/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png);view-transition-name:c-publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in" role="img" aria-label="Publishing a site to S3 and CloudFront with no AWS keys in the repo"></div>
-<nav class="series glass" aria-label="Shipping on AWS, a series"><div class="series-head"><span class="eyebrow">Series · part 2 of 4</span><a class="series-name" href="/s/aws/">Shipping on AWS</a></div><ol><li class="soon"><b>1</b><span>The server was sized for the build, not the app</span><small>16 Dec</small></li><li class="here" aria-current="page"><b>2</b><span>Publishing a site to S3 and CloudFront with no AWS keys in the repo</span><small>you are here</small></li><li class="soon"><b>3</b><span>Publishing a site with aws s3 sync --delete into a bucket other sites share</span><small>26 Dec</small></li><li class="soon"><b>4</b><span>Production for ₹1,260 a month, on a server with no open ports</span><small>3 Jan</small></li></ol></nav>
+<div class="art-cover cover" style="background-image:url(/media/publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png);view-transition-name:c-publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in" role="img" aria-label="My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo"></div>
+<nav class="series glass" aria-label="Shipping on AWS, a series"><div class="series-head"><span class="eyebrow">Series · part 2 of 4</span><a class="series-name" href="/s/aws/">Shipping on AWS</a></div><ol><li class="soon"><b>1</b><span>The server was sized for the build, not the app</span><small>16 Dec</small></li><li class="here" aria-current="page"><b>2</b><span>My site deploys to S3 and CloudFront from GitHub Actions with no AWS keys in the repo</span><small>you are here</small></li><li class="soon"><b>3</b><span>Publishing a site with aws s3 sync --delete into a bucket other sites share</span><small>26 Dec</small></li><li class="soon"><b>4</b><span>Production for ₹1,260 a month, on a server with no open ports</span><small>3 Jan</small></li></ol></nav>
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#the-usual-way-to-give-ci-access-to-aws" data-h="the-usual-way-to-give-ci-access-to-aws">The usual way to give CI access to AWS</a><a href="#the-workflow" data-h="the-workflow">The workflow</a><a href="#where-the-files-go" data-h="where-the-files-go">Where the files go</a><a href="#two-guards-in-four-lines" data-h="two-guards-in-four-lines">Two guards in four lines</a><a href="#what-it-changed" data-h="what-it-changed">What it changed</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a></div></aside>
-  <div class="prose" id="prose"><p>dvara's website now gets published to AWS on every push to main. The files go to S3, CloudFront serves them, and the cache refreshes on its own. There are no AWS keys anywhere in the repository, not even as an encrypted Actions secret. This post covers how that works and the two small checks in the shell step that keep it from writing anywhere it shouldn't.</p>
-<p>Some background: dvara is the app launcher for <a href="https://github.com/Theyashsawarkar/vyom" rel="noopener">Vyom</a>, my set of keyboard-driven panels for Wayland. Its website has been built from the README, the changelog and the ADRs by <code>scripts/build-site.py</code> since v0.1.5, and CI fails if the committed <code>docs/</code> doesn't match what the builder would produce. So by the time anything lands on main, <code>docs/</code> is the finished site, and publishing it only means copying that folder somewhere.</p>
-<h2 id="the-usual-way-to-give-ci-access-to-aws">The usual way to give CI access to AWS</h2>
-<p>A CI job that writes to an S3 bucket needs AWS credentials. The common approach is to create an access key for an IAM user and paste it into the repo's secrets. That key lives until somebody rotates it, and anything that can read the secret can use it.</p>
-<p>This workflow doesn't work that way. It asks GitHub for an OIDC token for the run, and <code>aws-actions/configure-aws-credentials</code> exchanges that token for short-lived credentials on a role. The repo only keeps three Actions <em>variables</em>, and none of them is secret: the role to assume, the bucket and the CloudFront distribution.</p>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#whats-being-published" data-h="whats-being-published">What&#x27;s being published</a><a href="#the-key-i-didnt-want" data-h="the-key-i-didnt-want">The key I didn&#x27;t want</a><a href="#the-workflow" data-h="the-workflow">The workflow</a><a href="#why-each-part-is-there" data-h="why-each-part-is-there">Why each part is there</a><a href="#the-line-that-guards-the-bucket" data-h="the-line-that-guards-the-bucket">The line that guards the bucket</a><a href="#invalidate-only-your-own-path" data-h="invalidate-only-your-own-path">Invalidate only your own path</a><a href="#setting-it-up-yourself" data-h="setting-it-up-yourself">Setting it up yourself</a><a href="#the-takeaway" data-h="the-takeaway">The takeaway</a></div></aside>
+  <div class="prose" id="prose"><p>The repo for dvara's website holds no AWS keys at all. It has 3 Actions variables, none of them secret. Every push to main that touches the site still uploads it to S3 and clears the CloudFront cache. Each run borrows short-lived credentials through GitHub OIDC and lets go of them when it ends.</p>
+<p>Here's the whole workflow and the reasons behind each part. You can copy it.</p>
+<h2 id="whats-being-published">What's being published</h2>
+<p>dvara is the app launcher for Vyom, a set of keyboard-driven panels for Wayland. Since v0.1.5, <code>scripts/build-site.py</code> has built the website from the README, the changelog and the ADRs. It writes the result to <code>docs/</code>, and CI checks that the committed <code>docs/</code> is up to date. So the deploy has a simple job: take <code>docs/</code> as it is and put it online.</p>
+<p>The site lives in a sites bucket that it shares with other sites. Each site sits under its own hostname prefix. <code>docs/CNAME</code> names the host, which here is <code>dvara.theyashsawarkar.dev</code>.</p>
+<h2 id="the-key-i-didnt-want">The key I didn't want</h2>
+<p>The usual way to do this is to create an IAM user, generate an access key and paste it into the repo's secrets. That works. But then a long-lived credential sits in the repo's secrets, and it keeps working until somebody remembers to rotate it. The CI job doesn't need to <em>own</em> a key. It only needs to reach my AWS account for the length of a run.</p>
+<p>GitHub OIDC handles that. The workflow asks GitHub for an OIDC token for this run. <code>aws-actions/configure-aws-credentials</code> trades that token for short-lived credentials on an IAM role. The role's trust policy on the AWS side decides who may assume it. GitHub stores no AWS credentials anywhere.</p>
 <h2 id="the-workflow">The workflow</h2>
-<p>This is the whole thing, <code>.github/workflows/site-aws.yml</code>:</p>
-<pre class="glass"><span class="lang">yaml</span><button class="copy" type="button">Copy</button><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site</span>
+<p>This is the whole file, <code>.github/workflows/site-aws.yml</code>:</p>
+<pre class="glass"><span class="lang">yaml</span><button class="copy" type="button">Copy</button><code><span class="c1"># Publishes docs/ to the sites on AWS (S3 + CloudFront), at the host in docs/CNAME.</span>
+<span class="c1"># The AWS role, bucket and distribution come from this repo's Actions variables</span>
+<span class="c1"># AWS_SITES_ROLE, SITES_BUCKET and SITES_DISTRIBUTION (no keys: GitHub OIDC).</span>
+<span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site</span>
 <span class="nt">on</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">push</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">branches</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">main</span><span class="p p-Indicator">]</span>
@@ -77,32 +83,38 @@
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">aws-actions/configure-aws-credentials@v4</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">role-to-assume</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.AWS_SITES_ROLE }}</span>
-<span class="w">          </span><span class="nt">aws-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ap-south-1</span></code></pre>
-<p>A few lines in there do the important work.</p>
-<p><code>id-token: write</code> lets the job request an OIDC token. Without it, <code>configure-aws-credentials</code> has nothing to exchange. Next to it, <code>contents: read</code> keeps the job's GitHub token read-only, because a deploy job has no reason to push.</p>
-<p>The <code>paths</code> filter means a commit that only touches Python code doesn't redeploy the site. The job runs when <code>docs/</code> changes or when the workflow itself changes, and <code>workflow_dispatch</code> lets me start it by hand.</p>
-<p><code>concurrency</code> with <code>cancel-in-progress: false</code> puts deploys in a queue. When two pushes land close together, the second run waits for the first one to finish and doesn't cut it off halfway through a sync.</p>
-<h2 id="where-the-files-go">Where the files go</h2>
-<p>The real work happens in one shell step:</p>
+<span class="w">          </span><span class="nt">aws-region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ap-south-1</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload docs/ and refresh the cache</span>
+<span class="w">        </span><span class="nt">env</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">BUCKET</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.SITES_BUCKET }}</span>
+<span class="w">          </span><span class="nt">DIST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.SITES_DISTRIBUTION }}</span>
+<span class="w">        </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<span class="w">          </span><span class="no">host=$(tr -d '[:space:]' &lt; docs/CNAME)</span>
+<span class="w">          </span><span class="no">case "$host" in *.theyashsawarkar.dev) ;; *) echo "docs/CNAME is not a theyashsawarkar.dev host: $host"; exit 1;; esac</span>
+<span class="w">          </span><span class="no">aws s3 sync docs/ "s3://$BUCKET/$host/" --delete --exclude CNAME --exclude .nojekyll</span>
+<span class="w">          </span><span class="no">aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/$host/*" --query Invalidation.Id --output text</span></code></pre>
+<p>It's short, but most of its lines are there for a reason.</p>
+<h2 id="why-each-part-is-there">Why each part is there</h2>
+<p><strong>The trigger.</strong> The workflow runs on a push to main, but only when something under <code>docs/**</code> or the workflow file itself has changed. A change to the Rust code doesn't redeploy an unchanged site. <code>workflow_dispatch</code> lets me start it by hand when I need to.</p>
+<p><strong>The permissions.</strong> <code>contents: read</code> lets the job check out the repo. <code>id-token: write</code> lets it ask GitHub for the OIDC token. Without that line the credentials step has nothing to trade. Nothing else is granted.</p>
+<p><strong>Concurrency.</strong> Deploys share the group <code>site-aws</code> with <code>cancel-in-progress: false</code>. If I push twice in a row, the second run waits for the first instead of cancelling it partway through. I don't want a sync stopped halfway, because that would leave some files new and others old.</p>
+<p><strong>The variables are <code>vars</code>, not <code>secrets</code>.</strong> The role ARN, the bucket name and the distribution ID are identifiers, not credentials. Knowing them doesn't let anyone in, because the role's trust policy decides who may assume the role. Keeping them in variables also shows them in the logs, which helps when something goes wrong.</p>
+<h2 id="the-line-that-guards-the-bucket">The line that guards the bucket</h2>
+<p>This is the part I'd point a friend to first.</p>
+<p><code>aws s3 sync --delete</code> makes the destination match the source exactly. Anything in the destination that isn't in <code>docs/</code> gets deleted. That's what you want when it's aimed at the right prefix. Since the bucket is shared, though, a bad hostname would be a problem. An empty <code>CNAME</code>, or a stray value, would aim <code>--delete</code> at another site's files or at the bucket root.</p>
+<p>So the host gets cleaned and checked before anything calls AWS:</p>
 <pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code><span class="nv">host</span><span class="o">=</span><span class="k">$(</span>tr<span class="w"> </span>-d<span class="w"> </span><span class="s1">'[:space:]'</span><span class="w"> </span>&lt;<span class="w"> </span>docs/CNAME<span class="k">)</span>
-<span class="k">case</span><span class="w"> </span><span class="s2">"</span><span class="nv">$host</span><span class="s2">"</span><span class="w"> </span><span class="k">in</span><span class="w"> </span>*.theyashsawarkar.dev<span class="o">)</span><span class="w"> </span><span class="p">;;</span><span class="w"> </span>*<span class="o">)</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"docs/CNAME is not a theyashsawarkar.dev host: </span><span class="nv">$host</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span><span class="p">;;</span><span class="w"> </span><span class="k">esac</span>
-aws<span class="w"> </span>s3<span class="w"> </span>sync<span class="w"> </span>docs/<span class="w"> </span><span class="s2">"s3://</span><span class="nv">$BUCKET</span><span class="s2">/</span><span class="nv">$host</span><span class="s2">/"</span><span class="w"> </span>--delete<span class="w"> </span>--exclude<span class="w"> </span>CNAME<span class="w"> </span>--exclude<span class="w"> </span>.nojekyll
-aws<span class="w"> </span>cloudfront<span class="w"> </span>create-invalidation<span class="w"> </span>--distribution-id<span class="w"> </span><span class="s2">"</span><span class="nv">$DIST</span><span class="s2">"</span><span class="w"> </span>--paths<span class="w"> </span><span class="s2">"/</span><span class="nv">$host</span><span class="s2">/*"</span><span class="w"> </span>--query<span class="w"> </span>Invalidation.Id<span class="w"> </span>--output<span class="w"> </span>text</code></pre>
-<p>The bucket is a shared sites bucket, and each site gets its own prefix named after its hostname. The hostname comes from a file that already existed, <code>docs/CNAME</code>, which contains one line:</p>
-<pre class="glass"><button class="copy" type="button">Copy</button><code>dvara.theyashsawarkar.dev</code></pre>
-<p>That means the site's domain is written in exactly one place. The workflow doesn't hardcode it and doesn't need a variable for it. It reads the file and strips any whitespace so a trailing newline doesn't end up in the S3 key.</p>
-<p><code>--delete</code> makes the bucket prefix match <code>docs/</code> exactly: a page I remove from the site also disappears from S3. <code>CNAME</code> and <code>.nojekyll</code> are files only GitHub Pages cares about, so they stay out of the bucket.</p>
-<h2 id="two-guards-in-four-lines">Two guards in four lines</h2>
-<p>When several sites share a bucket, the scary failure is one site writing over another. Two details in that step prevent it.</p>
-<p>The first is the <code>case</code> line. If <code>docs/CNAME</code> contains anything other than a <code>*.theyashsawarkar.dev</code> host, the job prints the bad value and exits before it calls AWS. An empty file, a typo or a pasted URL can't send <code>sync --delete</code> to the wrong prefix. An empty host would be the worst case, because the target would become the bucket root.</p>
-<p>The second is the invalidation path. It's <code>/$host/*</code> and not <code>/*</code>, so publishing dvara only refreshes dvara's pages in CloudFront and leaves the cache for every other site in the distribution alone.</p>
-<h2 id="what-it-changed">What it changed</h2>
-<p>The repo's side of the deploy is now everything shown above: one workflow file, three non-secret variables and the existing <code>docs/CNAME</code>. Nothing in the repo needs rotating, and none of it gives AWS access if it leaks, because the credentials only exist during a run.</p>
-<p>The other half doesn't live in this repo. In AWS, the role's trust policy decides which GitHub repository and branch are allowed to assume it, and the role's permissions decide what it can touch. The workflow can only ask. That's also where to look first if the <code>configure-aws-credentials</code> step ever fails.</p>
-<p>If a CI job only needs to reach your cloud account, give it a role to assume, not a key to hold.</p>
-<h2 id="also-in-this-release">Also in this release</h2>
-<ul><li><strong>Spatial look in the launcher</strong>: the dock's apps are now borderless glass tiles with 20 px corners.</li><li><strong>The website takes Vayu's Spatial look</strong>: graphite glass, a floating navigation bar, near-white for links and the main button, and the tool's own colour kept for its signature. No more all-caps labels.</li><li><strong>Closer to Vayu's own site</strong>: the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, the current page shown as a white pill, glass "On this page" and footer panels, and releases as cards.</li><li><strong>New screenshots</strong> in the Spatial look, taken with made-up demo data, saved as WebP so they stay sharp on high-density screens.</li><li>pranali joins the family list in the website footer, and the site builder passes ruff.</li></ul>
-<p>dvara is on GitHub at <a href="https://github.com/Theyashsawarkar/dvara" rel="noopener">Theyashsawarkar/dvara</a>, and its site is at <a href="https://dvara.theyashsawarkar.dev/" rel="noopener">dvara.theyashsawarkar.dev</a>.</p></div>
+<span class="k">case</span><span class="w"> </span><span class="s2">"</span><span class="nv">$host</span><span class="s2">"</span><span class="w"> </span><span class="k">in</span><span class="w"> </span>*.theyashsawarkar.dev<span class="o">)</span><span class="w"> </span><span class="p">;;</span><span class="w"> </span>*<span class="o">)</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"docs/CNAME is not a theyashsawarkar.dev host: </span><span class="nv">$host</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span><span class="p">;;</span><span class="w"> </span><span class="k">esac</span></code></pre>
+<p><code>tr -d &#x27;[:space:]&#x27;</code> removes all whitespace, including a trailing newline left by an editor. The <code>case</code> lets only <code>*.theyashsawarkar.dev</code> hosts through. Anything else stops the job before the sync runs. An empty string doesn't match the pattern either, so an empty <code>CNAME</code> can't turn into a sync to <code>s3://$BUCKET//</code>.</p>
+<p>The sync also skips <code>CNAME</code> and <code>.nojekyll</code>. Those files only matter to GitHub Pages, and they don't belong in the bucket.</p>
+<h2 id="invalidate-only-your-own-path">Invalidate only your own path</h2>
+<p>The last command clears the CloudFront cache for <code>/$host/*</code>, not <code>/*</code>. Other sites share the same distribution, so a <code>/*</code> invalidation would throw away their cached files too. Every deploy of this site would then slow down sites that didn't change. Limiting it to the host's prefix means each site only clears its own cache.</p>
+<h2 id="setting-it-up-yourself">Setting it up yourself</h2>
+<p>The AWS side, in short:</p>
+<ul><li>an OIDC identity provider for GitHub in your account</li><li>an IAM role whose trust policy accepts tokens from your repo (and ideally only from <code>main</code>)</li><li>a policy on that role that lets it sync into the bucket and create invalidations on the distribution</li></ul>
+<p>The GitHub side is the 3 Actions variables: <code>AWS_SITES_ROLE</code>, <code>SITES_BUCKET</code> and <code>SITES_DISTRIBUTION</code>. Then copy the workflow above and change the hostname pattern to your own domain.</p>
+<h2 id="the-takeaway">The takeaway</h2>
+<p>If a CI job only needs to reach your cloud account, give it a role to assume, not a key to hold. And if a job runs <code>sync --delete</code> against shared storage, check the path before you let it run.</p></div>
   <div></div>
 </div>
 </article>
