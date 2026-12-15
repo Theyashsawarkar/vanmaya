@@ -209,6 +209,29 @@ class Site(unittest.TestCase):
                 else:
                     os.environ["VANMAYA_TODAY"] = old
 
+    def test_a_post_has_its_own_search_title_and_link_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            posts = os.path.join(tmp, "posts")
+            os.makedirs(os.path.join(posts, "media"))
+            for f in ("made-up.png", "made-up-og.png"):
+                with open(os.path.join(posts, "media", f), "wb") as fh:
+                    fh.write(b"\x89PNG made up")
+            with open(os.path.join(posts, "made-up.md"), "w") as f:
+                f.write('+++\ntitle = "The hook"\nsummary = "A made-up post."\ndate = 2026-12-01\ncategory = "ai"\n'
+                        'cover = "made-up.png"\nog = "made-up-og.png"\nseo_title = "Keyword first: the plain title"\n'
+                        'description = "What the reader gets."\nog_title = "The social hook"\n+++\nBody.\n')
+            out = os.path.join(tmp, "docs")
+            build.build(out, posts)
+            page = read(os.path.join(out, "p/made-up/index.html"))
+            self.assertIn("<title>Keyword first: the plain title</title>", page)
+            self.assertIn('<meta name="description" content="What the reader gets.">', page)
+            self.assertIn('<meta property="og:title" content="The social hook">', page)
+            self.assertIn('content="https://blogs.theyashsawarkar.dev/media/made-up-og.png"', page)
+            self.assertIn("<h1>The hook</h1>", page)                       # the page itself keeps its title
+            os.remove(os.path.join(posts, "media", "made-up-og.png"))
+            with self.assertRaisesRegex(build.PostError, "link-preview image"):
+                build.build(out, posts)
+
     def test_empty_blog_has_an_empty_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             build.build(os.path.join(tmp, "docs"), os.path.join(tmp, "none"))

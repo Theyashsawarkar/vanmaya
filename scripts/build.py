@@ -259,6 +259,8 @@ def parse_post(path, cats, series=None):
         "category": meta["category"], "tool": str(meta.get("tool", "")), "draft": bool(meta.get("draft", False)),
         "tags": [str(t).strip() for t in meta.get("tags", []) if str(t).strip()],
         "cover": str(meta.get("cover", "")), "body": body, "heads": heads, "series": ser,
+        "seo_title": str(meta.get("seo_title", "")), "description": str(meta.get("description", "")),
+        "og_title": str(meta.get("og_title", "")), "og": str(meta.get("og", "")),
         "minutes": max(1, math.ceil(words / 230)), "words": words,
     }
 
@@ -285,6 +287,8 @@ def load_posts(folder, cats, series=None):
                         raise PostError(f"{name}: a published post needs a cover (cover = \"<file>\" in posts/media/)")
                     if not os.path.isfile(os.path.join(folder, "media", p["cover"])):
                         raise PostError(f"{name}: its cover media/{p['cover']} is missing")
+                    if p["og"] and not os.path.isfile(os.path.join(folder, "media", p["og"])):
+                        raise PostError(f"{name}: its link-preview image media/{p['og']} is missing")
                     posts.append(p)
     posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
     return posts
@@ -418,9 +422,16 @@ class Site:
   <div class="row"><span class="small">© {year} · <a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a> · written with <a href="https://kirti.theyashsawarkar.dev/">Kīrti</a></span><nav class="links" aria-label="Elsewhere">{links}</nav></div>
 </footer>'''
 
-    def page(self, path, title, desc, body, current="", kind="website", extra_head="", page_class=""):
+    def page(self, path, title, desc, body, current="", kind="website", extra_head="", page_class="", share=None):
+        """share: a post's own {"seo_title", "description", "og_title", "og_image"} for search and link previews."""
         a = self.cfg
+        share = share or {}
         full = title if title == a["title"] else f"{title} · {a['author']}"
+        if share.get("seo_title"):
+            full = share["seo_title"]                   # search: the keyword first, its own length
+        desc = share.get("description") or desc
+        og_title = share.get("og_title") or title
+        og_image = share.get("og_image") or f"{self.base}/assets/og.png"
         url = self.base + path
         likes = os.environ.get("VANMAYA_LIKES_API", a.get("likes_api", ""))   # tests: "" (no real Worker)
         cats = [[k, c["title"].replace(" & infra", ""), icon(k, 16)] for k, c in self.cats.items()]   # every topic, for search
@@ -436,12 +447,13 @@ class Site:
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="{kind}">
-<meta property="og:title" content="{esc(title)}">
+<meta property="og:title" content="{esc(og_title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
 <meta property="og:site_name" content="{esc(a["title"])}">
-<meta property="og:image" content="{self.base}/assets/og.png">
+<meta property="og:image" content="{esc(og_image)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{esc(og_image)}">
 <link rel="icon" href="/assets/logo.svg?v={self.v}" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="{esc(a["title"])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -569,8 +581,11 @@ class Site:
         head = ('<meta name="robots" content="noindex">\n' if upcoming else "") + (
                 f'<meta property="article:published_time" content="{p["date"]}">\n'
                 f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n')
+        og = p["og"] or p["cover"]
+        share = {"seo_title": p["seo_title"], "description": p["description"], "og_title": p["og_title"],
+                 "og_image": f"{self.base}/media/{og}" if og else ""}
         return self.page(f"/p/{p['slug']}/", p["title"], p["summary"], body, current=p["category"], kind="article",
-                         extra_head=head, page_class="reading")
+                         extra_head=head, page_class="reading", share=share)
 
     def not_found(self):
         body = '''<section class="cat-head"><span class="eyebrow">404</span>
