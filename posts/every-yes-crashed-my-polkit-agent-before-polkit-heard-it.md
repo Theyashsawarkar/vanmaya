@@ -1,107 +1,117 @@
 +++
 title = "Every yes crashed my polkit agent before polkit heard it"
-summary = "pramana crashed with a SIGSEGV at every approval, so no admin prompt ever went through. The cause was a broken C callback. The fix was to speak polkit's D-Bus interface directly."
+summary = "My polkit agent drew the prompt, took the password and crashed on every approval. The cause was a broken C callback in PyGObject. The fix was to speak polkit's D-Bus interface directly."
 date = 2026-12-22
 category = "linux"
+seo_title = "polkit agent SIGSEGV in PyGObject: fixed with D-Bus"
+description = "A PolkitAgent.Listener subclass crashed on every approval in PyGObject. Why it happened, and how speaking polkit's D-Bus agent interface fixed it."
+og_title = "Every yes crashed my polkit agent before polkit heard it"
+og = "every-yes-crashed-my-polkit-agent-before-polkit-heard-it-og.png"
 tool = "pramana"
 cover = "every-yes-crashed-my-polkit-agent-before-polkit-heard-it.png"
 +++
-pramana is a polkit agent for desktops that don't bring one: sway, Hyprland, river. When an app needs admin rights, polkit asks the session's agent for a password. pramana opens a GTK 4 window, shows polkit's message and what's asking, and takes the password. It turned out that no admin prompt had ever gone through. Each time the answer was yes, whether typed into the window or answered on the paired phone through ekatva, pramana crashed with a SIGSEGV before polkit heard the answer. polkit then told the app "Not authorized".
+Not one admin prompt went through. Mounting a disk, changing a system setting, `pkexec`: each time I'd type my password or approve on my phone, pramana would crash with a SIGSEGV, and the app on the other end got told "Not authorized". The fix in the end was to stop using the class everyone uses for this.
 
-The prompt looked fine and the password was right, but the result was still a refusal.
+I should say up front that this was my bug, in my tool. pramana is a small polkit agent, a GTK 4 window that asks for your password when an app wants admin rights, for desktops that don't ship one: sway, Hyprland, river. Without an agent those requests just fail quietly. With mine, they failed loudly, which isn't much better.
 
-## Where the crash lived
+## What it looked like
 
-The agent was built the way libpolkit-agent suggests: a subclass of `PolkitAgent.Listener`. You override its virtual method for starting an authentication, and polkit's library calls you when a request arrives.
+The annoying part was how *normal* everything looked. The window came up. It showed the action and the command. I typed the right password and polkit's helper accepted it. The log even said `granted`. Then the process was gone, and the app said no.
 
-That method is async. When it's called, it hands you a C callback to call once you're done, and calling that callback is how the answer gets back to polkit. In Python, PyGObject has to carry that C callback across into Python and back out again. It passed it on broken. When pramana called it to say "yes, granted", the process went down with a segfault, and polkit's request died with it.
+It didn't matter where the yes came from. Typed into the window or answered from the phone, it ended the same way: the crash landed after the password was verified but before polkit heard the answer. So the prompt worked, the password worked, and the single call that carries the yes back is the one that blew up.
 
-So the crash didn't come from the password check, the window or the phone. It came from the one call that delivers the answer, and that's why every yes failed and every no seemed fine.
+## The wrong suspect
 
-## Speaking polkit's D-Bus interface instead
+Since the crash came right after `granted`, I looked at what my code did right after `granted`. When the session reported success, the old code tore things down right there: it destroyed the window and dropped the `PolkitAgent.Session`, all inside the session's own `completed` signal. Freeing an object while you're still inside its signal handler is a classic way to get a segfault in GObject code, so this looked like the cause.
 
-The Listener class wraps something simpler. Under it, a polkit agent is a D-Bus object on the system bus with two methods that polkitd calls: `BeginAuthentication` and `CancelAuthentication`. If you implement that interface yourself, the answer isn't a callback any more. It's the reply to the method call.
-
-This is the interface pramana exports now, from `lib/agent.py`:
+I changed it so the window gets destroyed from the main loop, and the session is only let go after that:
 
 ```python
-AGENT_XML = """<node><interface name="org.freedesktop.PolicyKit1.AuthenticationAgent">
+def finish(ok, why=""):
+    if state["done"]:
+        return
+    state["done"] = True
+    # polkit first: whatever happens to the window after, the answer is given.
+    reply(ok, why)
+    win = state["win"]
+    if win is not None:
+        win.done("completed" if ok else "denied")
+        win.on_cancel = None
+
+        def tidy():
+            win.destroy()
+            state["session"] = None
+            return False
+        GLib.idle_add(tidy)
+```
+
+That change is still in the code and I think it's right. Reply to polkit first, tidy up later. But it was treating a symptom. What actually crashed was further down.
+
+## The cause: a C callback crossing into Python
+
+The agent was a subclass of `PolkitAgent.Listener`, which is what every Python polkit agent example tells you to write. You override `initiate_authentication`, an *async* virtual method. polkit's C code calls it and passes a `GAsyncReadyCallback`, and you call that callback when you're done so the C side can collect the result.
+
+That callback is a C function pointer that has to be handed to Python and then back to C again. PyGObject passed it on broken. Every time I finished a request and the callback ran, it jumped into garbage. So the moment of saying yes was exactly the moment it crashed, every single time.
+
+I couldn't patch my way around it from Python. As long as I subclassed `Listener`, that callback had to make the round trip.
+
+## The fix: skip the Listener, speak the D-Bus interface
+
+The `Listener` class is a convenience wrapper. Underneath, polkit talks to its agents over a small D-Bus interface, `org.freedesktop.PolicyKit1.AuthenticationAgent`, which has two methods. pramana now exports that interface itself on the system bus:
+
+```xml
+<interface name="org.freedesktop.PolicyKit1.AuthenticationAgent">
   <method name="BeginAuthentication">
-    <arg type="s" name="action_id" direction="in"/><arg type="s" name="message" direction="in"/>
-    <arg type="s" name="icon_name" direction="in"/><arg type="a{ss}" name="details" direction="in"/>
-    <arg type="s" name="cookie" direction="in"/><arg type="a(sa{sv})" name="identities" direction="in"/>
+    <arg type="s" name="action_id" direction="in"/>
+    <arg type="s" name="message" direction="in"/>
+    <arg type="s" name="icon_name" direction="in"/>
+    <arg type="a{ss}" name="details" direction="in"/>
+    <arg type="s" name="cookie" direction="in"/>
+    <arg type="a(sa{sv})" name="identities" direction="in"/>
   </method>
-  <method name="CancelAuthentication"><arg type="s" name="cookie" direction="in"/></method>
-</interface></node>"""
+  <method name="CancelAuthentication">
+    <arg type="s" name="cookie" direction="in"/>
+  </method>
+</interface>
 ```
 
-The method handler holds on to the `Gio.DBusMethodInvocation` and replies when the user has answered:
+The nice part is that with D-Bus, the answer is just the reply to the method call. There's no callback to pass around. Saying yes is `invocation.return_value(None)`. Saying no, or cancelling, is a D-Bus error:
 
 ```python
-def on_call(self, _bus, _sender, _path, _iface, method, params, invocation):
-    if method == "BeginAuthentication":
-        action_id, message, icon_name, details, cookie, idents = params.unpack()
-        identities = [i for i in (identity_of(k, p) for k, p in idents) if i is not None]
-
-        def reply(ok, why=""):
-            self.cancels.pop(cookie, None)
-            if ok:
-                invocation.return_value(None)
-            else:
-                invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Cancelled", why or "Cancelled")
-        self.begin(action_id, message, icon_name, details, cookie, identities, reply)
-    elif method == "CancelAuthentication":
-        (cookie,) = params.unpack()
-        cancel = self.cancels.pop(cookie, None)
-        if cancel:
-            GLib.idle_add(lambda: (cancel(), False)[1])
+def reply(ok, why=""):
+    self.cancels.pop(cookie, None)
+    if ok:
         invocation.return_value(None)
+    else:
+        invocation.return_dbus_error(
+            "org.freedesktop.PolicyKit1.Error.Cancelled", why or "Cancelled")
 ```
 
-No C callback has to cross into Python and back. Saying yes is `invocation.return_value(None)`. Saying no, or cancelling with Esc, is a D-Bus error. When polkit gives up on its own (the app went away), it calls `CancelAuthentication` with the request's cookie, and pramana closes that window.
+If polkit gives up on a request, for example because the app that asked went away, it calls `CancelAuthentication` with that request's cookie. pramana looks up the cookie and cancels that request from the main loop.
 
-The password check stays where it was. `PolkitAgent.Session` still runs polkit's setuid helper, which checks the password with PAM. pramana never stores or logs it. The only thing that changed is how the agent takes requests and returns answers.
+The password check itself is unchanged. `PolkitAgent.Session` still sends the password to polkit's setuid helper, which checks it with PAM. pramana never stores it, logs it or passes it anywhere else. I only replaced the part that delivers the answer.
 
-## The connection that has to stay open
+## The trap right after the fix
 
-After the switch, one more part needed care. pramana registers its object on the system bus connection, then registers with polkit's `Authority` as the session's agent. GDBus shares that connection, but GLib only holds it weakly. If you drop the last reference, the connection closes, and polkit forgets the agent: "No authentication agent found".
+The rewrite had one surprise of its own. I exported the object and registered with polkit's Authority, and some time later polkit said "No authentication agent found".
 
-So the app keeps both for as long as it runs:
+The reason: GLib holds the shared system bus connection *weakly*. If you call `Gio.bus_get_sync`, register your object and let the local variable go out of scope, the last strong reference disappears, the connection closes, and polkit forgets your agent. The `Listener` used to hold onto that connection for me without my knowing. Now the app keeps the bus and the registration handle on `self` for as long as it runs:
 
 ```python
 self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
 self.handle = self.agent.export(self.bus)
-locale = os.environ.get("LANG") or "C.UTF-8"
-self.authority = Polkit.Authority.get_sync(None)
-self.authority.register_authentication_agent_sync(session_subject(), locale, OBJECT_PATH, None)
 ```
 
-It's easy to write `bus = ...` as a local and never notice. That's fine until the garbage collector frees it.
+## Did it work
 
-## Two more guards from the same day
+I don't have a benchmark for this one. It was broken and now it isn't. I tested it end to end with `pkexec true`, approved from the phone, and the yes reached polkit and the command ran. Before the fix, that exact test ended in a SIGSEGV and "Not authorized".
 
-The code has two more changes from that day, both about doing work inside polkit's signals. A comment there records that pramana also crashed right after "granted" and before polkit heard the yes. Now the window is destroyed from the main loop with `GLib.idle_add`, not inside polkit's `completed` signal. The `PolkitAgent.Session` isn't released inside its own signal either, because that freed it while polkit was still using it. The order matters too: `finish()` replies to polkit first, so the answer is given whatever happens to the window after.
+I fixed the phone path in the same release. If ekatva (the thing the phone talks through) restarts while a request is still waiting, `lib/remote.py` reconnects every 2 seconds and offers the request again, so the phone can still answer it. Once a request is settled, it's never offered again.
 
-```python
-# polkit first: whatever happens to the window after, the answer is given.
-reply(ok, why)
-```
+## What I'd tell someone writing an agent in Python
 
-## What changed
+If you're writing a polkit agent in Python, you don't need `PolkitAgent.Listener`. Exporting the D-Bus interface yourself is two methods and about forty lines. You keep `PolkitAgent.Session` for the password, and you're never handed a C callback. Copy the XML above, keep a strong reference to your bus connection, and reply to polkit before you do anything to the window.
 
-Admin prompts go through now. Tested end to end: `pkexec true`, approved on the phone. The app hears yes when you say yes. The window, the keys, the phone link and the security model are all the same as before. Only the path the answer takes back to polkit is different.
+More generally: if a binding crashes while passing a C callback, look at what that wrapper sits on. When it's a D-Bus interface, implementing it directly can be less code than working around the binding, and the interface is the actual contract anyway.
 
-The phone side got a fix in the same commit. If ekatva restarts while a request is still unanswered, `lib/remote.py` reconnects every 2 seconds and offers the request again, so the phone can still answer it. A request that's already answered or ended is never offered again.
-
-## What I'd tell someone else
-
-If a language binding has to carry a C callback for you and that callback is where you crash, look under the library. polkit's agent is a two-method D-Bus interface. Implementing it directly in Gio took fewer moving parts than the subclass, and it removed the step that was crashing.
-
-## Also in this release
-
-- The password window has a Spatial look: buttons, the mode and badges are pills, and the cards are rounder. Without varna, it uses Vayu's Spatial colours.
-- The website moved to Vayu's Spatial look too: graphite glass, a floating navigation bar, the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, and releases as cards. It has no more all-caps labels.
-- pranali joins the family list in the website footer, and the site builder passes ruff.
-- The site now publishes to S3 and CloudFront on push, with the role from GitHub OIDC, so no keys are stored.
-
-pramana is at https://pramana.theyashsawarkar.dev/ and the source is at https://github.com/Theyashsawarkar/pramana.
+pramana is at [pramana.theyashsawarkar.dev](https://pramana.theyashsawarkar.dev/) if you run sway, Hyprland or river and your admin prompts fail quietly.
