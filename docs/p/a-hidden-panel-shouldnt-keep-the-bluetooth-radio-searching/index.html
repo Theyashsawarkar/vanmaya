@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>A hidden panel shouldn&#x27;t keep the Bluetooth radio searching · Yash Sawarkar</title>
-<meta name="description" content="Vyom 0.13 hides panels instead of closing them. setu only stopped its Bluetooth scans on close, so v0.7.0 adds parked() and unparked().">
+<title>setu v0.7.0: stop Bluetooth scans when a panel is hidden</title>
+<meta name="description" content="Vyom 0.13 hides panels instead of closing them, and setu stopped its BlueZ scans only in closed(). Here&#x27;s how parked() and unparked() fix that.">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="A hidden panel shouldn&#x27;t keep the Bluetooth radio searching">
-<meta property="og:description" content="Vyom 0.13 hides panels instead of closing them. setu only stopped its Bluetooth scans on close, so v0.7.0 adds parked() and unparked().">
+<meta property="og:title" content="Our panel was hidden, not closed. The radio kept searching.">
+<meta property="og:description" content="Vyom 0.13 hides panels instead of closing them, and setu stopped its BlueZ scans only in closed(). Here&#x27;s how parked() and unparked() fix that.">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2027-01-17">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A hidden panel shouldn't keep the Bluetooth radio searching", "description": "Vyom 0.13 hides panels instead of closing them. setu only stopped its Bluetooth scans on close, so v0.7.0 adds parked() and unparked().", "datePublished": "2027-01-17", "url": "https://blogs.theyashsawarkar.dev/p/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching/", "wordCount": 960, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A hidden panel shouldn't keep the Bluetooth radio searching", "description": "Vyom 0.13 hides panels instead of closing them. setu stopped its Bluetooth scans only in closed(), so a hidden panel kept scanning. Here's how parked() and unparked() fixed it.", "datePublished": "2027-01-17", "url": "https://blogs.theyashsawarkar.dev/p/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching/", "wordCount": 1090, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -43,76 +43,47 @@
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="linux" aria-label="Search posts in Linux desktop">Linux desktop</button><button class="chip" type="button" data-tag="setu" aria-label="Search posts tagged setu">setu</button></div>
   <h1>A hidden panel shouldn&#x27;t keep the Bluetooth radio searching</h1>
-  <p class="sub">Vyom 0.13 hides panels instead of closing them. setu only stopped its Bluetooth scans on close, so v0.7.0 adds parked() and unparked().</p>
+  <p class="sub">Vyom 0.13 hides panels instead of closing them. setu stopped its Bluetooth scans only in closed(), so a hidden panel kept scanning. Here&#x27;s how parked() and unparked() fixed it.</p>
   <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2027-01-17">17 Jan 2027</time> · 5 min read</span></div>
 </header>
 <div class="art-cover cover" style="background-image:url(/media/a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching.png);view-transition-name:c-a-hidden-panel-shouldnt-keep-the-bluetooth-radio-searching" role="img" aria-label="A hidden panel shouldn&#x27;t keep the Bluetooth radio searching"></div>
 
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#two-scans-one-place-that-stopped-them" data-h="two-scans-one-place-that-stopped-them">Two scans, one place that stopped them</a><a href="#the-fix-parked-and-unparked" data-h="the-fix-parked-and-unparked">The fix: parked() and unparked()</a><a href="#dont-break-a-pairing-on-the-way-out" data-h="dont-break-a-pairing-on-the-way-out">Don&#x27;t break a pairing on the way out</a><a href="#a-race-id-fixed-once-already" data-h="a-race-id-fixed-once-already">A race I&#x27;d fixed once already</a><a href="#what-the-guard-doesnt-cover" data-h="what-the-guard-doesnt-cover">What the guard doesn&#x27;t cover</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a></div></aside>
-  <div class="prose" id="prose"><p>Vyom 0.13 (ADR 17) now keeps panels open per workspace: leave the workspace, or open another panel in the centre, and the first one hides. It isn't closed. Come back and it's there as you left it.</p>
-<p>For <a href="https://setu.theyashsawarkar.dev/" rel="noopener">setu</a>, the Bluetooth panel, it broke an assumption. Every scan setu starts was stopped in one place, <code>closed()</code>, and a hidden panel never reaches <code>closed()</code>.</p>
-<h2 id="two-scans-one-place-that-stopped-them">Two scans, one place that stopped them</h2>
-<p>While it's open, setu runs two searches.</p>
-<p>The first is ordinary discovery for the Nearby list, the devices around you sorted closest first:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="bp">self</span><span class="o">.</span><span class="n">scan</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">([</span><span class="s2">"bluetoothctl"</span><span class="p">,</span> <span class="s2">"--timeout"</span><span class="p">,</span> <span class="s2">"60"</span><span class="p">,</span> <span class="s2">"scan"</span><span class="p">,</span> <span class="s2">"on"</span><span class="p">],</span>
-                             <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span> <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">)</span></code></pre>
-<p>The second is setu's own LE scan for earbud batteries. BlueZ only knows one battery level for earbuds, but Google Fast Pair buds put left, right and case in their Bluetooth LE advertisements. To read them, setu asks BlueZ for every advertisement, duplicates included:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"org.bluez.Adapter1"</span><span class="p">,</span> <span class="s2">"SetDiscoveryFilter"</span><span class="p">,</span>
-           <span class="n">GLib</span><span class="o">.</span><span class="n">Variant</span><span class="p">(</span><span class="s2">"(a</span><span class="si">{sv}</span><span class="s2">)"</span><span class="p">,</span> <span class="p">({</span><span class="s2">"Transport"</span><span class="p">:</span> <span class="n">GLib</span><span class="o">.</span><span class="n">Variant</span><span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="s2">"le"</span><span class="p">),</span>
-                                     <span class="s2">"DuplicateData"</span><span class="p">:</span> <span class="n">GLib</span><span class="o">.</span><span class="n">Variant</span><span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)},)))</span>
-<span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"org.bluez.Adapter1"</span><span class="p">,</span> <span class="s2">"StartDiscovery"</span><span class="p">)</span></code></pre>
-<p>BlueZ keeps one discovery per D-Bus client, so this one runs alongside bluetoothctl's and doesn't replace it. Its <code>stop()</code> ends only setu's own discovery.</p>
-<p>Both were stopped in <code>closed()</code>:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">closed</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-    <span class="o">...</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">is_open</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">background</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fp</span><span class="o">.</span><span class="n">stop</span><span class="p">)</span>       <span class="c1"># our LE scan ends with the panel</span>
-    <span class="o">...</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">scan</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">scan</span><span class="o">.</span><span class="n">poll</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">scan</span><span class="o">.</span><span class="n">terminate</span><span class="p">()</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">scan</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">bluez</span><span class="o">.</span><span class="n">have</span><span class="p">():</span>
-        <span class="n">util</span><span class="o">.</span><span class="n">spawn</span><span class="p">([</span><span class="s2">"bluetoothctl"</span><span class="p">,</span> <span class="s2">"scan"</span><span class="p">,</span> <span class="s2">"off"</span><span class="p">])</span></code></pre>
-<p>Under Vyom 0.13 that wasn't enough. Switch workspace and the panel hides, but <code>closed()</code> doesn't run, so the radio would go on searching for a list nobody can see. The LE scan has no timeout of its own and would run until the panel finally closed.</p>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#what-changed-under-me" data-h="what-changed-under-me">What changed under me</a><a href="#what-setu-leaves-running" data-h="what-setu-leaves-running">What setu leaves running</a><a href="#the-answer-that-looked-right-and-wasnt" data-h="the-answer-that-looked-right-and-wasnt">The answer that looked right and wasn&#x27;t</a><a href="#the-fix-parked-and-unparked" data-h="the-fix-parked-and-unparked">The fix: parked() and unparked()</a><a href="#the-gap-i-already-know-about" data-h="the-gap-i-already-know-about">The gap I already know about</a><a href="#also-in-v070" data-h="also-in-v070">Also in v0.7.0</a><a href="#the-takeaway" data-h="the-takeaway">The takeaway</a></div></aside>
+  <div class="prose" id="prose"><p>You open setu's panel, look at the Nearby list, then switch workspace. The panel is gone from the screen. Under Vyom 0.13, though, it hasn't closed. It's only hidden. And setu kept asking the Bluetooth radio to search for devices to fill a list nobody could see.</p>
+<p>That one's on me. Every scan setu started was stopped in a single place, <code>closed()</code>, and a hidden panel never gets there.</p>
+<h2 id="what-changed-under-me">What changed under me</h2>
+<p>Vyom 0.13 (ADR 17) keeps panels open per workspace. When you leave a panel's workspace, or another panel takes the centre, Vyom hides it. It doesn't close it. That's a good change for the user: you come back and the panel is as you left it.</p>
+<p>For setu it quietly changed a word. I'd written "while the panel is open" all over the code, and what I meant was "while it's on screen". Those used to be the same thing. Now they aren't.</p>
+<h2 id="what-setu-leaves-running">What setu leaves running</h2>
+<p>While the panel is showing, setu runs two kinds of search at once (and yes, that's the count I'm allowed to say: both of them).</p>
+<p>For the Nearby list, setu runs <code>bluetoothctl</code> as a subprocess:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>bluetoothctl<span class="w"> </span>--timeout<span class="w"> </span><span class="m">60</span><span class="w"> </span>scan<span class="w"> </span>on</code></pre>
+<p>Next to that, setu runs its own LE discovery through BlueZ's D-Bus API, with the discovery filter <code>Transport</code> set to <code>le</code> and <code>DuplicateData</code> set to true. That's how it reads Google Fast Pair earbuds: they announce left, right and case batteries in their Bluetooth LE advertisements, while BlueZ itself keeps a single battery level. I want all three, so I listen to the adverts myself.</p>
+<p>The detail that matters: BlueZ keeps one discovery per D-Bus client. setu's LE scan adds to <code>bluetoothctl</code>'s <code>scan on</code> instead of replacing it, and setu's own <code>stop()</code> ends only its own scan. So stopping cleanly means stopping each of them on its own terms.</p>
+<p>Before v0.7.0, all of that lived in <code>closed()</code>. It ended the LE scan, terminated the <code>bluetoothctl</code> process and ran <code>bluetoothctl scan off</code>. Correct, as long as the panel closes. Under Vyom 0.13, hiding it doesn't count as closing. The <code>bluetoothctl</code> scan has its timeout, but the LE scan has no timeout of its own. It would go on until you came back and actually closed the panel.</p>
+<h2 id="the-answer-that-looked-right-and-wasnt">The answer that looked right and wasn't</h2>
+<p>The obvious move is "hidden is close enough to closed, call the same code". It looks right because the scan-stopping part is exactly what I wanted.</p>
+<p>But <code>closed()</code> does more than stop scans. It unwatches Vyom's live BlueZ state, sets <code>is_open</code> to false, and cancels a pairing session. That last part is the problem. During pairing setu shows the 6-digit code big, and Enter confirms that it matches. If you switch workspace in the middle of that, say to check something, and come back, the pairing should still be there. Reusing <code>closed()</code> would have killed it the moment the panel was hidden.</p>
+<p>So hiding needed its own hook, one that stops the searching and nothing else.</p>
 <h2 id="the-fix-parked-and-unparked">The fix: parked() and unparked()</h2>
-<p>Vyom 0.13 gives a tool two new hooks: <code>parked()</code> when its panel hides and stays open, and <code>unparked()</code> when it shows again. setu v0.7.0 implements both.</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">parked</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Vyom 0.13 (ADR 17): the panel hid but stays open (you left its</span>
-<span class="sd">    workspace, or another panel took the centre). The scans stop (a</span>
-<span class="sd">    radio searching for a list nobody sees); a pairing under way goes on."""</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">background</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fp</span><span class="o">.</span><span class="n">stop</span><span class="p">)</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">scan</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">scan</span><span class="o">.</span><span class="n">poll</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">scan</span><span class="o">.</span><span class="n">terminate</span><span class="p">()</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">scan</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">bluez</span><span class="o">.</span><span class="n">have</span><span class="p">()</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">util</span><span class="o">.</span><span class="n">spawn</span><span class="p">([</span><span class="s2">"bluetoothctl"</span><span class="p">,</span> <span class="s2">"scan"</span><span class="p">,</span> <span class="s2">"off"</span><span class="p">])</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">unparked</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""It shows again as you left it, and searches again."""</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">start_scan</span><span class="p">()</span>
-    <span class="n">fp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fp</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">():</span>
-        <span class="n">fp</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_open</span><span class="p">:</span>
-            <span class="n">fp</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">background</span><span class="p">(</span><span class="n">start</span><span class="p">)</span></code></pre>
-<p><code>parked()</code> looks a lot like <code>closed()</code>. The difference is in what it leaves alone. It doesn't unwatch Vyom's live BlueZ state, doesn't set <code>is_open</code> to false, and doesn't cancel a pairing. The panel is still open. It just isn't searching.</p>
-<h2 id="dont-break-a-pairing-on-the-way-out">Don't break a pairing on the way out</h2>
-<p>The line that matters here is the condition on <code>scan off</code>:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">if</span> <span class="n">bluez</span><span class="o">.</span><span class="n">have</span><span class="p">()</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">util</span><span class="o">.</span><span class="n">spawn</span><span class="p">([</span><span class="s2">"bluetoothctl"</span><span class="p">,</span> <span class="s2">"scan"</span><span class="p">,</span> <span class="s2">"off"</span><span class="p">])</span></code></pre>
-<p><code>self.session</code> is a pairing in progress: setu shows the 6-digit code big and waits for you to press Enter if it matches the one on the device. In <code>closed()</code>, a running session gets cancelled, because the panel's going away. In <code>parked()</code> it doesn't. Switch workspace while a device is pairing and the pairing goes on, still there when you come back. So the adapter-wide <code>scan off</code> is skipped while a session runs. Only setu's own scans end: the bluetoothctl process and the LE discovery.</p>
-<h2 id="a-race-id-fixed-once-already">A race I'd fixed once already</h2>
-<p>The <code>if not self.is_open</code> check in <code>unparked()</code> is the same one <code>opened()</code> has, and it comes from v0.6.0. <code>StartDiscovery</code> is a D-Bus call that runs in the background. If you closed the panel while BlueZ was still starting the scan, <code>closed()</code> called <code>stop()</code> first. It found nothing running yet, and the scan that came up a moment later ran on with no panel and kept the radio busy. The fix: once the background start finishes, check whether the panel is still open, and stop the scan if it isn't.</p>
-<p><code>unparked()</code> starts the same scan the same way, so it gets the same guard.</p>
-<h2 id="what-the-guard-doesnt-cover">What the guard doesn't cover</h2>
-<p>The guard in <code>unparked()</code> checks whether the panel closed while the scan was starting. It doesn't check whether the panel was parked again in that window. Flip to the workspace and straight back off it, and <code>parked()</code> can call <code>stop()</code> before <code>start()</code> has set <code>on</code>, the same shape as the v0.6.0 bug.</p>
-<p>The bigger lesson is in the diff. Every "while the panel is open" in the code really meant "while it's on screen". When a host splits those two states, look for each place that starts something and check which of the two it depends on.</p>
-<h2 id="also-in-this-release">Also in this release</h2>
-<ul><li>CI now installs PyGObject with GTK 4, cairo and gtk4-layer-shell from apt (<code>python3-gi</code>, <code>python3-gi-cairo</code>, <code>gir1.2-gtk-4.0</code>, <code>gir1.2-gtk4layershell-1.0</code>) and runs the system Python. The tests that import GTK had been failing on GitHub with <code>No module named &#x27;gi&#x27;</code> ever since they were added, because setup-python's interpreter doesn't have it. Checked in an ubuntu:latest (26.04) container: all tests pass.</li><li>The website's footer lists pranali in the Vyom family, and the site builder passes ruff.</li></ul>
-<p>setu is on GitHub at <a href="https://github.com/Theyashsawarkar/setu" rel="noopener">Theyashsawarkar/setu</a> and needs <a href="https://github.com/Theyashsawarkar/vyom" rel="noopener">Vyom</a>; the parked behaviour needs Vyom 0.13.</p></div>
+<p>setu v0.7.0 (released 2026-11-28, commit 3668db4, "Stop scanning while parked, scan again when shown (Vyom 0.13)") adds both.</p>
+<p><code>parked()</code> stops the LE scan and the <code>bluetoothctl</code> scan. It skips the adapter-wide <code>bluetoothctl scan off</code> while a pairing session is running, because pairing still needs the adapter, and its docstring says so plainly: a pairing already under way goes on while the panel is hidden.</p>
+<p>What <code>parked()</code> doesn't do matters just as much. It doesn't unwatch Vyom's BlueZ state, doesn't touch <code>is_open</code>, doesn't cancel pairing. The panel is still open. It's just not on screen.</p>
+<p><code>unparked()</code> is the other half. It calls <code>start_scan()</code> and starts the LE scan in the background, stopping it again if the panel is no longer open by the time the start finishes. When the panel shows again, it's as you left it, and it searches again.</p>
+<p>In short:</p>
+<ul><li><code>closed()</code>: stop the scans, unwatch BlueZ state, <code>is_open</code> to false, cancel pairing.</li><li><code>parked()</code>: stop the scans; leave the adapter alone if pairing is running; touch nothing else.</li><li><code>unparked()</code>: start the scans again, with a check in case the panel closed meanwhile.</li></ul>
+<h2 id="the-gap-i-already-know-about">The gap I already know about</h2>
+<p>This isn't the first time a scan outlived its panel. v0.6.0 fixed the buds' scan running on after the panel closed while BlueZ was still starting it, which kept the Bluetooth radio busy. The fix was a check in <code>opened()</code>, with this comment:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="c1"># closed while BlueZ started the scan: its stop found nothing yet</span></code></pre>
+<p>The LE scanner's <code>start()</code> returns early when it's already on, and it sets <code>on</code> to true only after <code>StartDiscovery</code> returns. So a <code>stop()</code> that arrives during the start finds nothing to stop, and the scan turns on after you've left.</p>
+<p><code>unparked()</code> has the same kind of guard, but it checks only <code>is_open</code>. Parking doesn't change <code>is_open</code>. So if you show the panel and hide it again before the LE scan finishes starting, that guard won't catch it. Nobody has reported this; I found it by reading the code. It's the next thing to fix, and it's the same lesson again.</p>
+<h2 id="also-in-v070">Also in v0.7.0</h2>
+<p>CI now installs PyGObject with GTK 4, cairo and gtk4-layer-shell from apt (<code>python3-gi</code>, <code>python3-gi-cairo</code> and the GTK 4 and layer-shell typelibs) and runs the system Python. The tests that import GTK had been failing on GitHub with <code>No module named &#x27;gi&#x27;</code> ever since they were added. All tests passed in an <code>ubuntu:latest</code> (26.04) container. The website footer also lists pranali in the family list now.</p>
+<h2 id="the-takeaway">The takeaway</h2>
+<p>When a host splits "open" from "on screen", check which of the two each thing you start depends on. A scan, a timer, an animation, a poll: most of them only matter while someone can see the result. Something like a pairing session belongs to "open". If all your cleanup lives in a single teardown hook, the split will find you.</p>
+<p>setu is at https://setu.theyashsawarkar.dev/.</p>
+<p>If you write plugins for a host that hides instead of closing, how do you handle work that's started but not finished, like a scan still starting, when the plugin is hidden and shown again quickly?</p></div>
   <div></div>
 </div>
 </article>
