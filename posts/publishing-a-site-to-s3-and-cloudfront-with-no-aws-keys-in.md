@@ -2,7 +2,8 @@
 title = "Publishing a site to S3 and CloudFront with no AWS keys in the repo"
 summary = "dvara's website now goes to S3 and CloudFront on every push to main. The job gets its AWS role from GitHub OIDC, so the repo stores no keys."
 date = 2026-12-18
-category = "devlog"
+category = "cloud"
+series = "aws"
 tool = "dvara"
 cover = "publishing-a-site-to-s3-and-cloudfront-with-no-aws-keys-in.png"
 +++
