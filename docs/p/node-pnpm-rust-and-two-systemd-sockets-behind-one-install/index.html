@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Node, pnpm, Rust and two systemd sockets, behind one install command · Yash Sawarkar</title>
-<meta name="description" content="kosha v0.5.4 adds sutradhar, browser hands for AI agents. Its whole install recipe fits in eight lines of TOML.">
+<title>kosha install sutradhar: browser hands for AI agents</title>
+<meta name="description" content="sutradhar gives AI agents your real browser. It needs Node, pnpm, Rust, a build and 2 systemd sockets, and kosha installs it from 8 lines of registry.">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/node-pnpm-rust-and-two-systemd-sockets-behind-one-install/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Node, pnpm, Rust and two systemd sockets, behind one install command">
-<meta property="og:description" content="kosha v0.5.4 adds sutradhar, browser hands for AI agents. Its whole install recipe fits in eight lines of TOML.">
+<meta property="og:title" content="Node, pnpm, Rust and 2 sockets walk into 8 lines of registry">
+<meta property="og:description" content="sutradhar gives AI agents your real browser. It needs Node, pnpm, Rust, a build and 2 systemd sockets, and kosha installs it from 8 lines of registry.">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/node-pnpm-rust-and-two-systemd-sockets-behind-one-install/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2027-01-15">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Node, pnpm, Rust and two systemd sockets, behind one install command", "description": "kosha v0.5.4 adds sutradhar, browser hands for AI agents. Its whole install recipe fits in eight lines of TOML.", "datePublished": "2027-01-15", "url": "https://blogs.theyashsawarkar.dev/p/node-pnpm-rust-and-two-systemd-sockets-behind-one-install/", "wordCount": 915, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Node, pnpm, Rust, a build and 2 systemd sockets behind one install command", "description": "kosha v0.5.4 adds sutradhar, which gives AI agents your real browser. It's the heaviest package yet, it's 8 lines of registry, and no installer code changed.", "datePublished": "2027-01-15", "url": "https://blogs.theyashsawarkar.dev/p/node-pnpm-rust-and-two-systemd-sockets-behind-one-install/", "wordCount": 1118, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -39,67 +39,79 @@
   <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </nav>
 <main class="wrap" id="main" tabindex="-1">
-<article class="post" data-slug="node-pnpm-rust-and-two-systemd-sockets-behind-one-install" data-title="Node, pnpm, Rust and two systemd sockets, behind one install command">
+<article class="post" data-slug="node-pnpm-rust-and-two-systemd-sockets-behind-one-install" data-title="Node, pnpm, Rust, a build and 2 systemd sockets behind one install command">
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="devlog" aria-label="Search posts in Devlog">Devlog</button><button class="chip" type="button" data-tag="kosha" aria-label="Search posts tagged kosha">kosha</button></div>
-  <h1>Node, pnpm, Rust and two systemd sockets, behind one install command</h1>
-  <p class="sub">kosha v0.5.4 adds sutradhar, browser hands for AI agents. Its whole install recipe fits in eight lines of TOML.</p>
-  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2027-01-15">15 Jan 2027</time> · 4 min read</span></div>
+  <h1>Node, pnpm, Rust, a build and 2 systemd sockets behind one install command</h1>
+  <p class="sub">kosha v0.5.4 adds sutradhar, which gives AI agents your real browser. It&#x27;s the heaviest package yet, it&#x27;s 8 lines of registry, and no installer code changed.</p>
+  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2027-01-15">15 Jan 2027</time> · 5 min read</span></div>
 </header>
-<div class="art-cover cover" style="background-image:url(/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install.png);view-transition-name:c-node-pnpm-rust-and-two-systemd-sockets-behind-one-install" role="img" aria-label="Node, pnpm, Rust and two systemd sockets, behind one install command"></div>
+<div class="art-cover cover" style="background-image:url(/media/node-pnpm-rust-and-two-systemd-sockets-behind-one-install.png);view-transition-name:c-node-pnpm-rust-and-two-systemd-sockets-behind-one-install" role="img" aria-label="Node, pnpm, Rust, a build and 2 systemd sockets behind one install command"></div>
 
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#what-sutradhar-asks-of-a-machine" data-h="what-sutradhar-asks-of-a-machine">What sutradhar asks of a machine</a><a href="#the-whole-recipe-is-a-registry-entry" data-h="the-whole-recipe-is-a-registry-entry">The whole recipe is a registry entry</a><a href="#what-happens-when-you-run-it" data-h="what-happens-when-you-run-it">What happens when you run it</a><a href="#agents-reach-it-through-pranali" data-h="agents-reach-it-through-pranali">Agents reach it through pranali</a><a href="#what-this-change-shows" data-h="what-this-change-shows">What this change shows</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a></div></aside>
-  <div class="prose" id="prose"><p>sutradhar (सूत्रधार) lets any AI agent use your real browser (Chrome, Firefox, Zen) the way you do, while payments and passwords stay yours. Before it runs, a machine needs Node, pnpm and Rust. Then a JavaScript build, a native-messaging host compiled with Cargo, and a couple of systemd sockets so agents can reach it.</p>
-<p>kosha v0.5.4 has one line in its changelog:</p>
-<blockquote><p>The registry has <strong>sutradhar</strong> (सूत्रधार), browser hands for AI agents: <code>kosha install sutradhar</code>.</p></blockquote>
-<p>That line covers a lot of setup. This post is about how kosha fits all of it into one command, and why it didn't need any new code to do it.</p>
-<h2 id="what-sutradhar-asks-of-a-machine">What sutradhar asks of a machine</h2>
-<p>Here's the list, written out by hand:</p>
-<ul><li><code>node</code>, <code>pnpm</code> and <code>cargo</code> on your <code>PATH</code> (on Arch: <code>nodejs</code>, <code>pnpm</code>, <code>rust</code>)</li><li>the repository cloned at its newest release, not whatever is on <code>main</code></li><li><code>pnpm install --frozen-lockfile</code> and <code>pnpm build</code></li><li><code>bin/sutradhar install</code>, which writes <code>sutradhar.socket</code> and <code>sutradhar-mcp.socket</code></li><li>on every update after that, all of it again, plus a restart of the running service</li></ul>
-<h2 id="the-whole-recipe-is-a-registry-entry">The whole recipe is a registry entry</h2>
-<p>kosha knows every package from one file, <code>registry.toml</code>. Adding sutradhar to kosha meant adding a table to it. This is the entry as it is today:</p>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#what-sutradhar-is-and-why-its-awkward-to-install" data-h="what-sutradhar-is-and-why-its-awkward-to-install">What sutradhar is, and why it&#x27;s awkward to install</a><a href="#the-usual-answer-and-why-kosha-doesnt-need-it" data-h="the-usual-answer-and-why-kosha-doesnt-need-it">The usual answer, and why kosha doesn&#x27;t need it</a><a href="#the-entry" data-h="the-entry">The entry</a><a href="#how-kosha-follows-the-recipe" data-h="how-kosha-follows-the-recipe">How kosha follows the recipe</a><a href="#what-changed-after-v054" data-h="what-changed-after-v054">What changed after v0.5.4</a><a href="#the-takeaway" data-h="the-takeaway">The takeaway</a></div></aside>
+  <div class="prose" id="prose"><p>Adding the most demanding package kosha has ever installed didn't take a single line of installer code. sutradhar needs 3 programs on PATH, a full build, a native-messaging host written in Rust and 2 systemd sockets before it does anything useful. It still installs like this:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>kosha<span class="w"> </span>install<span class="w"> </span>sutradhar</code></pre>
+<p>That's the whole of kosha v0.5.4. The only item in its changelog is one registry entry.</p>
+<p>If you build CLI tools or installers, you've probably felt the pull toward a special-case script for the "hard" package. This post is about not giving in to it, and what makes that possible.</p>
+<h2 id="what-sutradhar-is-and-why-its-awkward-to-install">What sutradhar is, and why it's awkward to install</h2>
+<p>sutradhar (सूत्रधार) gives AI agents hands in a browser. Any agent can use your real browser (Chrome, Firefox, Zen) the way you do, while payments and passwords stay yours. Agents reach it over MCP, so if your agent speaks MCP, it can drive your browser.</p>
+<p>That makes it awkward to install:</p>
+<ul><li>It needs <code>node</code>, <code>pnpm</code> and <code>cargo</code> on PATH. On Arch those come from the packages <code>nodejs</code>, <code>pnpm</code> and <code>rust</code>.</li><li>It has to be built: install the JavaScript dependencies from a frozen lockfile, then run the build.</li><li>It needs Rust for its native-messaging host, the piece the browser talks to.</li><li>Its own install step writes 2 systemd sockets, <code>sutradhar.socket</code> and <code>sutradhar-mcp.socket</code>.</li><li>It runs as a user service, so that service has to be restarted when the code changes.</li></ul>
+<p>The last point is where the risk is. Every update has to rebuild, rewrite the sockets and restart the service. If any of those gets skipped, the agent ends up talking to a stale daemon running old code, and nothing tells you that's happening.</p>
+<h2 id="the-usual-answer-and-why-kosha-doesnt-need-it">The usual answer, and why kosha doesn't need it</h2>
+<p>The usual way to handle a package like this is to write code for it: an <code>if name == &quot;sutradhar&quot;</code> branch, or an installer plugin that knows about Node and systemd. It feels right because the package really is different. But every branch like that is code you'll have to keep updating along with the package, and the next unusual tool needs another one.</p>
+<p>kosha doesn't do that. Each package is a recipe in one registry, <code>registry.toml</code>, and the installer only knows how to follow a recipe. The keys sutradhar needed (<code>commands</code>, <code>post</code>, <code>reload</code>, <code>requires</code>) weren't new. Other packages such as dvarapala and vishvakarma already used them. So v0.5.4 changed the registry and nothing else.</p>
+<h2 id="the-entry">The entry</h2>
+<p>At v0.5.4, sutradhar's entry was 8 lines, a header plus 7 keys:</p>
 <pre class="glass"><span class="lang">toml</span><button class="copy" type="button">Copy</button><code><span class="k">[packages.sutradhar]</span>
 <span class="n">repo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Theyashsawarkar/sutradhar"</span>
 <span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"app"</span>
 <span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Let any AI agent use your real browser (Chrome, Firefox, Zen) like you do; payments and passwords stay yours"</span>
 <span class="n">commands</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"node"</span><span class="p">,</span><span class="w"> </span><span class="s2">"pnpm"</span><span class="p">,</span><span class="w"> </span><span class="s2">"cargo"</span><span class="p">]</span>
 <span class="n">arch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"nodejs"</span><span class="p">,</span><span class="w"> </span><span class="s2">"pnpm"</span><span class="p">,</span><span class="w"> </span><span class="s2">"rust"</span><span class="p">]</span>
-<span class="n">requires</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"pranali"</span><span class="p">]</span>
 <span class="n">post</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pnpm install --frozen-lockfile &amp;&amp; pnpm build &amp;&amp; bin/sutradhar install"</span>
 <span class="n">reload</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"systemctl --user try-restart sutradhar.service"</span></code></pre>
-<p>Each key maps to one item on the list above:</p>
-<ul><li><code>commands</code> and <code>arch</code>: if a program is missing, kosha names it, and on Arch it offers to install the package that provides it.</li><li><code>requires</code>: dependencies install first, and kosha refuses to remove one while something still needs it.</li><li><code>kind = &quot;app&quot;</code>: the clone goes to <code>~/.local/share/sutradhar</code>.</li><li><code>post</code>: runs in the package's folder after an install and after every update.</li><li><code>reload</code>: runs after <code>post</code>.</li></ul>
-<p>No Python changed for this release. The machinery was already there, built for tools like dvarapala, which runs its own <code>install.sh</code>, and vishvakarma, which syncs on every update. In the registry today, sutradhar's is the only entry that uses every one of those keys together.</p>
-<h2 id="what-happens-when-you-run-it">What happens when you run it</h2>
-<p>kosha clones the repository blobless, checks out the newest release tag and hands the folder to <code>finish()</code> in <code>kosha/core.py</code>:</p>
+<p>Here's what each part does:</p>
+<ul><li><code>kind = &quot;app&quot;</code> means it installs to <code>~/.local/share/sutradhar</code>.</li><li><code>commands</code> lists the programs that must be on PATH. If one is missing, kosha names it, and on Arch it offers to install the matching package from <code>arch</code>.</li><li><code>post</code> is the whole build: dependencies, build, then sutradhar's own <code>install</code>, which writes the 2 sockets.</li><li><code>reload</code> restarts the user service, but only if it's already running (<code>try-restart</code>).</li></ul>
+<h2 id="how-kosha-follows-the-recipe">How kosha follows the recipe</h2>
+<p>The installer code that runs this is short, and it's the same for every package. kosha clones blobless and checks out the newest release tag. Then <code>finish()</code> runs the post command and the reload command, in that order:</p>
 <pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">finish</span><span class="p">(</span><span class="n">pkg</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">pinned</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">how</span><span class="o">=</span><span class="s2">"install"</span><span class="p">,</span> <span class="n">old</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Post-install command, reload, and the record of it."""</span>
     <span class="n">run_hook</span><span class="p">(</span><span class="n">pkg</span><span class="o">.</span><span class="n">post</span><span class="p">,</span> <span class="n">pkg</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
     <span class="n">reload_hook</span><span class="p">(</span><span class="n">pkg</span><span class="p">)</span>
-    <span class="n">pkg</span><span class="o">.</span><span class="n">forget</span><span class="p">()</span>
     <span class="o">...</span></code></pre>
-<p><code>run_hook</code> runs the <code>post</code> line through the shell in the package's folder. If it exits non-zero, kosha raises an error that names the command and its exit code, so a failed <code>pnpm build</code> gets reported as a failure and doesn't pass as an install. <code>reload_hook</code> works differently on purpose: it runs quietly, with a 20-second timeout, and ignores failure.</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">reload_hook</span><span class="p">(</span><span class="n">pkg</span><span class="p">):</span>
+<p>The two hooks deliberately behave differently:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">run_hook</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">cwd</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cmd</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">KoshaError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">cmd</span><span class="si">}</span><span class="s2">` failed (exit </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">reload_hook</span><span class="p">(</span><span class="n">pkg</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">pkg</span><span class="o">.</span><span class="n">reload</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">pkg</span><span class="o">.</span><span class="n">reload</span><span class="p">,</span> <span class="n">shell</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
                            <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
             <span class="k">pass</span></code></pre>
-<p>That's why sutradhar's reload uses <code>systemctl --user try-restart</code>. On a fresh install nothing is running yet and <code>try-restart</code> does nothing. On an update it restarts the service, so the daemon you're talking to is the one you just built. Since a reload that fails is ignored, a failed restart doesn't fail the install.</p>
-<p>Updates go through the same path. <code>update()</code> fetches tags, checks out the newer release, then runs <code>post</code> and <code>reload</code> again. So <code>kosha update</code> rebuilds sutradhar and rewrites its sockets each time it moves to a new release. Nobody has to remember to.</p>
-<h2 id="agents-reach-it-through-pranali">Agents reach it through pranali</h2>
-<p>sutradhar's whole purpose is to be used by an agent. Its <code>mcp</code> command gives an MCP client a connection to its daemon, through <strong>pranali</strong> (प्रणाली): one small stdio pipe from any agent to a tool's daemon. That pipe also serves narada and darshan, and it survives the daemon restarting.</p>
-<p>The <code>requires = [&quot;pranali&quot;]</code> line came after v0.5.4. It's listed under Unreleased in the changelog, together with the socket setup. You don't need a new kosha to get it, though. kosha uses whichever registry is newer, the copy it shipped with or the one <code>kosha refresh</code> downloaded from <code>main</code>. After a refresh, <code>kosha install sutradhar</code> builds pranali with Cargo first, then sutradhar. Whatever kosha version you're on, the registry entry is what decides how sutradhar gets installed.</p>
-<h2 id="what-this-change-shows">What this change shows</h2>
-<p>sutradhar needs three toolchains, a build and systemd sockets, and adding it took zero lines of installer code. All the work went into the entry. If every tool's install steps are written as data in one file, a package with three toolchains, a build and systemd units costs about as much to add as one with none. And when the steps change (a new dependency, a new socket), the fix goes into that file and reaches anyone who runs <code>kosha refresh</code>.</p>
-<p>To try it:</p>
-<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>kosha<span class="w"> </span>refresh
-kosha<span class="w"> </span>install<span class="w"> </span>sutradhar</code></pre>
-<p>kosha is at <a href="https://kosha.theyashsawarkar.dev/" rel="noopener">kosha.theyashsawarkar.dev</a>, and the code is on <a href="https://github.com/Theyashsawarkar/kosha" rel="noopener">GitHub</a>.</p>
-<h2 id="also-in-this-release">Also in this release</h2>
-<p>Nothing else. v0.5.4 is the sutradhar entry.</p></div>
+<p><code>post</code> runs through the shell in the package's folder. If it fails, you get an error that names the exact command and its exit code. A broken build should stop the install loudly. <code>reload</code> runs silently with a 20 second timeout and ignores any failure, because a service that isn't running yet shouldn't make an install fail.</p>
+<p>That's also how the stale-daemon problem is handled. <code>update()</code> checks out the new release and then runs <code>post</code> and <code>reload</code> again:</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="n">checkout</span><span class="p">(</span><span class="n">pkg</span><span class="p">,</span> <span class="n">to</span><span class="p">)</span>
+<span class="n">link_bin</span><span class="p">(</span><span class="n">pkg</span><span class="p">)</span>
+<span class="n">run_hook</span><span class="p">(</span><span class="n">pkg</span><span class="o">.</span><span class="n">post</span><span class="p">,</span> <span class="n">pkg</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+<span class="n">reload_hook</span><span class="p">(</span><span class="n">pkg</span><span class="p">)</span></code></pre>
+<p>So every update of sutradhar rebuilds it, rewrites the sockets and restarts the service. Nobody has to remember to do it, because it's part of the recipe.</p>
+<h2 id="what-changed-after-v054">What changed after v0.5.4</h2>
+<p>One honest note: the entry didn't stay at 8 lines. After the release, sutradhar gained a <code>requires = [&quot;pranali&quot;]</code> line, which is listed under Unreleased in the changelog.</p>
+<p>pranali (प्रणाली) is one stdio pipe from any AI agent's MCP client to a tool's daemon (narada, darshan, sutradhar). It survives the daemon's restarts and is built with cargo. sutradhar's <code>mcp</code> command now hands agents to pranali. Since a reload restarts the daemon, that matters: the agent's pipe stays up while the service underneath restarts.</p>
+<p>That change didn't need new code either. <code>requires</code> is a generic key, dependencies install first, and they're protected from removal. And because kosha uses whichever registry is newer, the one it shipped with or the one <code>kosha refresh</code> downloaded from main, a registry change can reach people without a kosha release.</p>
+<h2 id="the-takeaway">The takeaway</h2>
+<p>Write install steps as data in one registry. Keep the installer small and generic: check for programs, run a build hook that fails loudly, run a reload hook that doesn't, and run both again on every update. Do that, and adding a complex package costs about the same as adding a simple one. sutradhar has the most moving parts of anything kosha installs, and its entry looks like all the others.</p>
+<p>The entry above is the whole recipe, so feel free to copy its shape for your own tools.</p>
+<p>I'm curious about one thing: if you maintain an installer, where did you draw the line between a hook in the manifest and code in the installer? Was there a package that pushed you over it?</p></div>
   <div></div>
 </div>
 </article>
