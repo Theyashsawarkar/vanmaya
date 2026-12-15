@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>A daemon restarted mid-call. Did the call run? · Yash Sawarkar</title>
-<meta name="description" content="pranali v0.1.0 is one stdio pipe from any AI agent to a tool&#x27;s daemon. Its main job is telling the agent which lost calls are safe to retry.">
+<title>MCP reconnects: which lost calls are safe to retry</title>
+<meta name="description" content="pranali v0.1.0 replaces 4 per-tool MCP pipes with one. When a daemon restarts mid-call, it tells the agent: may have run (-32001) or never ran (-32002).">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/a-daemon-restarted-mid-call-did-the-call-run/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="A daemon restarted mid-call. Did the call run?">
-<meta property="og:description" content="pranali v0.1.0 is one stdio pipe from any AI agent to a tool&#x27;s daemon. Its main job is telling the agent which lost calls are safe to retry.">
+<meta property="og:title" content="Daemon died mid-call. Did it run? pranali keeps the receipts.">
+<meta property="og:description" content="pranali v0.1.0 replaces 4 per-tool MCP pipes with one. When a daemon restarts mid-call, it tells the agent: may have run (-32001) or never ran (-32002).">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/a-daemon-restarted-mid-call-did-the-call-run/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/a-daemon-restarted-mid-call-did-the-call-run.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/a-daemon-restarted-mid-call-did-the-call-run-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/a-daemon-restarted-mid-call-did-the-call-run.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/a-daemon-restarted-mid-call-did-the-call-run-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2026-12-23">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "A daemon restarted mid-call. Did the call run?", "description": "pranali v0.1.0 is one stdio pipe from any AI agent to a tool's daemon. Its main job is telling the agent which lost calls are safe to retry.", "datePublished": "2026-12-23", "url": "https://blogs.theyashsawarkar.dev/p/a-daemon-restarted-mid-call-did-the-call-run/", "wordCount": 1247, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "When a daemon restarts mid-call, two lists tell the agent whether a retry is safe", "description": "pranali v0.1.0 replaces 4 per-tool MCP pipes with one. When the daemon restarts, it tells the agent which lost calls may have run and which never ran.", "datePublished": "2026-12-23", "url": "https://blogs.theyashsawarkar.dev/p/a-daemon-restarted-mid-call-did-the-call-run/", "wordCount": 1249, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -39,78 +39,56 @@
   <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </nav>
 <main class="wrap" id="main" tabindex="-1">
-<article class="post" data-slug="a-daemon-restarted-mid-call-did-the-call-run" data-title="A daemon restarted mid-call. Did the call run?">
+<article class="post" data-slug="a-daemon-restarted-mid-call-did-the-call-run" data-title="When a daemon restarts mid-call, two lists tell the agent whether a retry is safe">
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="ai" aria-label="Search posts in AI agents">AI agents</button><button class="chip" type="button" data-tag="pranali" aria-label="Search posts tagged pranali">pranali</button></div>
-  <h1>A daemon restarted mid-call. Did the call run?</h1>
-  <p class="sub">pranali v0.1.0 is one stdio pipe from any AI agent to a tool&#x27;s daemon. Its main job is telling the agent which lost calls are safe to retry.</p>
+  <h1>When a daemon restarts mid-call, two lists tell the agent whether a retry is safe</h1>
+  <p class="sub">pranali v0.1.0 replaces 4 per-tool MCP pipes with one. When the daemon restarts, it tells the agent which lost calls may have run and which never ran.</p>
   <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-23">23 Dec 2026</time> · 6 min read</span></div>
 </header>
-<div class="art-cover cover" style="background-image:url(/media/a-daemon-restarted-mid-call-did-the-call-run.png);view-transition-name:c-a-daemon-restarted-mid-call-did-the-call-run" role="img" aria-label="A daemon restarted mid-call. Did the call run?"></div>
+<div class="art-cover cover" style="background-image:url(/media/a-daemon-restarted-mid-call-did-the-call-run.png);view-transition-name:c-a-daemon-restarted-mid-call-did-the-call-run" role="img" aria-label="When a daemon restarts mid-call, two lists tell the agent whether a retry is safe"></div>
 
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#two-ways-to-lose-a-call" data-h="two-ways-to-lose-a-call">Two ways to lose a call</a><a href="#two-lists-in-the-code" data-h="two-lists-in-the-code">Two lists in the code</a><a href="#the-backoff-that-could-still-spin" data-h="the-backoff-that-could-still-spin">The backoff that could still spin</a><a href="#the-agent-never-re-initializes" data-h="the-agent-never-re-initializes">The agent never re-initializes</a><a href="#what-it-costs" data-h="what-it-costs">What it costs</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a></div></aside>
-  <div class="prose" id="prose"><p>An agent has sent a call to one of my tools over MCP and is waiting for the answer. Then the tool's daemon restarts. The socket closes and no answer comes back. The agent now has to decide whether to send the call again, and it can't make that decision unless something tells it what happened to the call.</p>
-<p>That is the part of <a href="https://pranali.theyashsawarkar.dev/" rel="noopener">pranali</a> that took the most care. pranali v0.1.0 is one small stdio pipe. An agent (Claude Code, Codex, Gemini CLI, anything that speaks MCP over stdio) runs <code>pranali narada</code>, and pranali connects the agent's stdin and stdout to narada's daemon at <code>$XDG_RUNTIME_DIR/narada/mcp.sock</code>. Four of my tools had their own pipes for this job: narada, darshan, sutradhar and ekatva. pranali replaces all four with one implementation, one hello and one reconnect state machine.</p>
-<h2 id="two-ways-to-lose-a-call">Two ways to lose a call</h2>
-<p>When the daemon goes away, a call the agent sent is in one of two places.</p>
-<p>It may already have been written to the daemon. In that case the daemon could have run it, half run it, or not started it, and pranali can't tell which. If the call sent a message, sending it again sends a second message.</p>
-<p>Or it may have arrived while pranali was reconnecting. pranali keeps those calls in a queue (up to 64) and sends them once a new session is up. If the reconnect round fails, the queue overflows, or the agent closes stdin while pranali is still reconnecting, those calls never reached any daemon. They did not run, and sending them again is safe.</p>
-<p>The first commit already gave lost calls an error. A second commit the same day split the two cases, so the agent gets two different answers:</p>
-<pre class="glass"><button class="copy" type="button">Copy</button><code>{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:&lt;same&gt;,&quot;error&quot;:{&quot;code&quot;:-32001,
- &quot;message&quot;:&quot;&lt;tool&gt; restarted while this call was running: it may or may not have happened. Check (e.g. its log or the sent items) before retrying.&quot;}}</code></pre>
-<pre class="glass"><button class="copy" type="button">Copy</button><code>{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:&lt;same&gt;,&quot;error&quot;:{&quot;code&quot;:-32002,
- &quot;message&quot;:&quot;&lt;tool&gt; is unavailable; this call was not run, retry it&quot;}}</code></pre>
-<p><code>-32001</code> is used only for requests that were forwarded to a daemon that then went away. Everything else gets <code>-32002</code>. The error messages are written for the model to read, so they say what to do next: check before retrying, or retry.</p>
-<h2 id="two-lists-in-the-code">Two lists in the code</h2>
-<p>This is cheap because pranali already has to track the information. In <code>src/pipe.rs</code> the state holds two separate collections: <code>pending</code>, for requests the daemon has and hasn't answered yet, and <code>queue</code>, for lines waiting for a session. When a live session ends, everything in <code>pending</code> gets the "may or may not" error:</p>
-<pre class="glass"><span class="lang">rust</span><button class="copy" type="button">Copy</button><code><span class="k">fn</span><span class="w"> </span><span class="nf">lose</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">close</span><span class="p">();</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">live_since</span><span class="p">.</span><span class="n">elapsed</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">STABLE</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">delay</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FIRST_DELAY</span><span class="p">;</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">take</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">pending</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">error</span><span class="p">(</span><span class="o">&amp;</span><span class="n">id</span><span class="p">);</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="c1">// ...</span>
-<span class="p">}</span></code></pre>
-<p>When a full 60 s round passes without a daemon, the queue is drained with the other error:</p>
-<pre class="glass"><span class="lang">rust</span><button class="copy" type="button">Copy</button><code><span class="k">fn</span><span class="w"> </span><span class="nf">round_failed</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">close</span><span class="p">();</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">take</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">queue</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="bp">self</span><span class="p">.</span><span class="n">not_run</span><span class="p">(</span><span class="o">&amp;</span><span class="n">id</span><span class="p">);</span>
-<span class="w">        </span><span class="p">}</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="c1">// ...</span>
-<span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">phase</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Phase</span><span class="p">::</span><span class="n">Idle</span><span class="p">;</span>
-<span class="p">}</span></code></pre>
-<p>Which list a call is in decides which error it gets. There's no guessing.</p>
-<h2 id="the-backoff-that-could-still-spin">The backoff that could still spin</h2>
-<p>The second commit fixed something else too. pranali reconnects with a backoff that starts at 100 ms and doubles up to 2 s, inside rounds of 60 s. In the first commit, the backoff reset after a completed reconnect. That handled a daemon that accepts a connection and closes it straight away, because the reconnect never completes and the delay keeps growing.</p>
-<p>It didn't handle a daemon that completes the handshake and dies right after. Each of those counts as a completed reconnect, so the delay goes back to 100 ms every time, and pranali would redial every 100 ms for as long as the daemon kept doing it.</p>
-<p>The fix is a single constant plus the check in <code>lose()</code> shown above:</p>
-<pre class="glass"><span class="lang">rust</span><button class="copy" type="button">Copy</button><code><span class="sd">/// A reconnected session must stay up this long before the backoff resets,</span>
-<span class="sd">/// so a daemon that answers the handshake and then dies can't make pranali spin.</span>
-<span class="k">const</span><span class="w"> </span><span class="n">STABLE</span><span class="p">:</span><span class="w"> </span><span class="nc">Duration</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Duration</span><span class="p">::</span><span class="n">from_secs</span><span class="p">(</span><span class="mi">10</span><span class="p">);</span></code></pre>
-<p>Now a session has to stay up for 10 s before the backoff goes back to 100 ms. A daemon that keeps crashing just after the handshake sees the delay grow to 2 s and stay there.</p>
-<h2 id="the-agent-never-re-initializes">The agent never re-initializes</h2>
-<p>The errors only cover what was lost. The rest of the reconnect is there so the agent doesn't notice anything else. pranali keeps the agent's original <code>initialize</code> line. After reconnecting, it sends the hello, then replays <code>initialize</code> under its own id (<code>pranali-reinit-N</code>). It waits for that answer and swallows it, replays <code>initialized</code>, and only then sends what queued up, in order. The agent's MCP session continues as if nothing happened, except for the calls that got one of the two errors.</p>
-<p>If the daemon's own requests to the agent (approval prompts, for example) were left unanswered by the dead session, the agent's answers to them are dropped. They never reach the new session, which didn't ask for them.</p>
-<p>Most restarts never need any of this. systemd owns the socket (<code>&lt;tool&gt;-mcp.socket</code>), so during a normal restart new connections wait in its backlog. The state machine is for the cases that get past that.</p>
-<h2 id="what-it-costs">What it costs</h2>
-<p>It's Rust with the standard library only. I measured these on the release build against the test suite's fake daemon:</p>
-<p>| | |
-|---|---|
-| binary | 410 KB, stripped, std only |
-| idle memory | Rss 2.4 MB (mostly shared libc), Pss_Anon 172 KB |
-| idle wakeups | 0 over 10 s (every thread blocked in a read) |
-| start to first <code>initialize</code> answer | 5.0 ms median of 20 |</p>
-<p>While idle, it does no polling. One thread owns all the state and reacts to events from two readers, and when nothing happens every thread is blocked.</p>
-<h2 id="also-in-this-release">Also in this release</h2>
-<ul><li>A hello in both directions before MCP starts: pranali sends the tool, the agent's name, pid, cwd, and the agent's <code>TMUX</code>, <code>DISPLAY</code>, <code>WAYLAND_DISPLAY</code>, <code>XAUTHORITY</code> and <code>PATH</code> when they're set. The daemon can then name the agent in its log and open approval popups in the agent's terminal.</li><li>Socket path rules: <code>$PRANALI_SOCKET</code>, then <code>$XDG_RUNTIME_DIR/&lt;tool&gt;/mcp.sock</code>, then a state-dir fallback. pranali refuses any directory that isn't yours alone (owned by you, mode 0700, never a shared <code>/tmp</code>).</li><li><code>--fallback CMD ...</code> runs in pranali's place when no daemon can be reached at startup, and only then.</li><li>At stdin EOF it half-closes the socket and keeps delivering the daemon's answers for up to 5 s.</li><li>A logo, a shloka (Bhagavad Gītā 2.70), the README and the website.</li></ul>
-<p>It installs with <code>kosha install pranali</code> from <a href="https://github.com/Theyashsawarkar/kosha" rel="noopener">kosha</a>, and the source is on <a href="https://github.com/Theyashsawarkar/pranali" rel="noopener">GitHub</a>.</p>
-<p>If you write anything that reconnects on behalf of a client, keep track of whether each call has left your hands. It costs you two lists. It's also the only way the client can know whether retrying is safe.</p></div>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#the-call-nobody-can-account-for" data-h="the-call-nobody-can-account-for">The call nobody can account for</a><a href="#what-pranali-is" data-h="what-pranali-is">What pranali is</a><a href="#two-lists-pending-and-queue" data-h="two-lists-pending-and-queue">Two lists: pending and queue</a><a href="#where-my-first-version-went-wrong" data-h="where-my-first-version-went-wrong">Where my first version went wrong</a><a href="#the-rest-of-the-reconnect" data-h="the-rest-of-the-reconnect">The rest of the reconnect</a><a href="#how-small-it-is" data-h="how-small-it-is">How small it is</a><a href="#take-this-with-you" data-h="take-this-with-you">Take this with you</a></div></aside>
+  <div class="prose" id="prose"><p>Four tools, four pipes, all doing the same job: carry an AI agent's MCP traffic over stdio to a long-running daemon. narada had one, and so did darshan, sutradhar and ekatva. Each pipe has its own hello and its own reconnect logic, and each has its own idea of what to do when the daemon goes away in the middle of a call. pranali replaces all four with one pipe, one hello and one reconnect state machine. It also gives the agent an answer the old pipes couldn't: when a call is lost, did it run?</p>
+<p>That answer comes from keeping two lists instead of one.</p>
+<h2 id="the-call-nobody-can-account-for">The call nobody can account for</h2>
+<p>Here's the case that matters. An agent asks the daemon to do something, like send a message. The daemon starts on it, and then it restarts. The socket closes and the call has no answer.</p>
+<p>The agent has to choose. If it retries and the first call already ran, the message goes out twice. If it doesn't retry and the call never ran, the work quietly didn't happen. A pipe that just reconnects and says "something failed" leaves the agent guessing, and with side effects, both wrong guesses cost something real.</p>
+<p>But the pipe is the one place that knows something the agent doesn't: whether the call ever left its hands.</p>
+<h2 id="what-pranali-is">What pranali is</h2>
+<p>pranali is one small stdio pipe between any AI agent's MCP client and a tool's daemon. It works with Claude Code, Codex, Gemini CLI and anything else that speaks MCP over stdio. The agent runs:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>pranali<span class="w"> </span>narada</code></pre>
+<p>and pranali joins the agent's stdin and stdout to narada's daemon at <code>$XDG_RUNTIME_DIR/narada/mcp.sock</code>. So agents can use it directly. Put it in the MCP config where the old per-tool pipe used to be.</p>
+<p>The socket path is <code>$PRANALI_SOCKET</code>, else <code>$XDG_RUNTIME_DIR/&lt;tool&gt;/mcp.sock</code>, else a fallback in the state directory. pranali won't use a socket directory that isn't yours alone: it has to be owned by you, mode 0700, and never a shared <code>/tmp</code>.</p>
+<h2 id="two-lists-pending-and-queue">Two lists: pending and queue</h2>
+<p>The state in <code>src/pipe.rs</code> keeps two collections apart:</p>
+<ul><li><strong><code>pending</code></strong>: requests pranali has written to the daemon that haven't been answered yet.</li><li><strong><code>queue</code></strong>: lines waiting for a session, written to no daemon at all.</li></ul>
+<p>When the daemon goes away, <code>lose()</code> walks <code>pending</code> and answers every request in it with error <strong>-32001</strong>:</p>
+<blockquote><p><code>&lt;tool&gt; restarted while this call was running: it may or may not have happened. Check (e.g. its log or the sent items) before retrying.</code></p></blockquote>
+<p>That's the honest answer. pranali handed the call over and the daemon may have acted on it, so the agent should check before sending it again. -32001 is used only for requests that really were forwarded to a daemon that then went away.</p>
+<p>Everything else gets <strong>-32002</strong>, from <code>round_failed()</code> and the queue limits:</p>
+<blockquote><p><code>&lt;tool&gt; is unavailable; this call was not run, retry it</code></p></blockquote>
+<p>That covers requests queued when a reconnect round fails, requests past the 64-request queue limit, and requests queued at stdin EOF while pranali is still reconnecting. None of them ever reached a daemon, so a retry is safe, and the message says so.</p>
+<p>The whole distinction is one bit per request: has it left my hands yet? You get that bit for free if you keep the two lists apart and never merge them.</p>
+<h2 id="where-my-first-version-went-wrong">Where my first version went wrong</h2>
+<p>The first commit (1631d43) didn't have -32002 at all, and its backoff had a hole in it.</p>
+<p>The backoff starts at 100 ms and doubles up to 2 s, inside rounds of 60 s. In the first commit it reset after any completed reconnect, which seemed obviously right: you got back in, so start fresh next time.</p>
+<p>The trouble is a daemon that finishes the handshake and then dies. Every reconnect "succeeds", so every failure resets the delay to 100 ms, and pranali ends up redialling a crashing daemon every 100 ms.</p>
+<p>Commit 05d5553 landed later that same day, 2026-11-26. It made the backoff reset only after a reconnected session has stayed up for 10 s (<code>STABLE</code> in <code>src/pipe.rs</code>). Now a daemon that accepts and closes, or one that crashes right after the handshake, sees the delay keep growing to 2 s instead of resetting. The same commit added -32002 for calls that were only ever queued.</p>
+<h2 id="the-rest-of-the-reconnect">The rest of the reconnect</h2>
+<p>Knowing which calls were lost is half of it. The other half is making the reconnect invisible to the agent:</p>
+<ul><li><strong>systemd owns the socket</strong> (<code>&lt;tool&gt;-mcp.socket</code>), so during a restart new connections wait in its backlog instead of failing.</li><li><strong>The agent never re-initializes.</strong> After reconnecting, pranali sends its hello, replays the agent's <code>initialize</code> under the id <code>pranali-reinit-N</code>, waits for that answer and swallows it, replays <code>initialized</code>, and then sends the queued messages in order.</li><li><strong>Answers to a dead session's requests are dropped.</strong> If the daemon asked the agent something and then restarted, the agent's reply is not passed on to the new session, which never asked.</li><li><strong>The hello says who's calling.</strong> It carries tool, agent, pid, cwd and, when they're set, <code>TMUX</code>, <code>TMUX_PANE</code>, <code>DISPLAY</code>, <code>WAYLAND_DISPLAY</code>, <code>XAUTHORITY</code> and <code>PATH</code>. That lets the daemon name the agent in its log and open approval popups in the agent's own terminal.</li><li><strong>A clean end.</strong> At stdin EOF pranali half-closes the socket and keeps delivering the daemon's answers for up to 5 s.</li><li><strong>A way out.</strong> <code>--fallback CMD ...</code> runs in pranali's place, but only when no daemon can be reached at startup.</li></ul>
+<h2 id="how-small-it-is">How small it is</h2>
+<p>pranali is Rust and uses only the standard library. One thread owns the state, nothing polls, and while idle every thread is blocked in a read. I measured the release build against the test suite's fake daemon:</p>
+<ul><li>410 KB stripped binary</li><li>Rss 2.4 MB, mostly shared libc; Pss_Anon 172 KB</li><li>0 wakeups over 10 s while idle</li><li>5.0 ms median (of 20 runs) from start to the first <code>initialize</code> answer</li></ul>
+<p>It sits next to every agent session all day, so most of the time it should be doing nothing at all, and it is.</p>
+<h2 id="take-this-with-you">Take this with you</h2>
+<p>If you write a proxy or a reconnecting client that sits between a caller and a server with side effects, keep track of whether each call has left your hands. Two lists are enough:</p>
+<ol><li><strong>Sent, unanswered.</strong> On disconnect, say "may have run, check first".</li><li><strong>Never sent.</strong> On failure, say "didn't run, retry".</li></ol>
+<p>Then don't reset your backoff on a successful connect. Reset it once the connection has stayed up for a while, or a daemon that crashes right after the handshake will have you redialling as fast as your first delay allows.</p>
+<p>v0.1.0 is the first release, out on 2026-11-26, with a logo, a shloka (Bhagavad Gītā 2.70), the README and a website. Install it with <code>kosha install pranali</code>. The source is at github.com/Theyashsawarkar/pranali and the site is https://pranali.theyashsawarkar.dev/.</p>
+<p>If you've built a reconnecting MCP client or proxy: when a call is lost mid-flight, what do you tell the agent? Do you separate "may have run" from "never ran", or do you push that onto the server with idempotency keys?</p></div>
   <div></div>
 </div>
 </article>
