@@ -1,102 +1,104 @@
 +++
-title = "Every AI agent started its own 78 MB copy of my browser tool's server"
-summary = "sutradhar's MCP server ran as a Node process per agent. A Rust pipe fixed the memory but brought a new problem. systemd socket activation and pranali fixed both."
+title = "Every AI agent ran its own copy of my browser's server. Now systemd starts one"
+summary = "How sutradhar swapped a Node MCP server per agent for a tiny pipe (~97% less memory) and let systemd socket activation be the only thing that starts the daemon."
 date = 2027-01-05
 category = "linux"
+seo_title = "systemd socket activation for MCP: sutradhar 0.1.12"
+description = "sutradhar 0.1.12 swaps the Node MCP server each agent ran for a tiny pipe (~97% less memory) and lets systemd alone start the daemon."
+og_title = "A crash gave every AI agent its own daemon. Now systemd has custody"
+og = "every-ai-agent-started-its-own-78-mb-copy-of-my-browser-og.png"
 tool = "sutradhar"
 cover = "every-ai-agent-started-its-own-78-mb-copy-of-my-browser.png"
 +++
-sutradhar gives AI agents a real browser: Claude Code, Codex, opencode, Gemini, or anything that speaks MCP. Each agent starts `sutradhar mcp` on stdio. Up to 0.1.11 that command was the whole MCP server in its own Node process, about 78 MB for each agent. The browsers' native-messaging host was Node as well, about 68 MB for each browser. None of those processes did the work. The daemon does that. They only passed JSON along.
-
-## The daemon already had everything
-
-The daemon is where the pieces come together: connected browsers, agent sessions and the tabs each one owns, the risk gates, notifications, Stop, and the real mouse and keyboard. A per-agent MCP server was a thick client in front of a server that already held the state.
-
-So the first change put the MCP sessions inside the daemon. It listens on `mcp.sock`, next to its main socket (0600), and runs one MCP server per connection. Each session calls the same router, with the same gates and session rules, as a call over the unix socket, so the gates, sessions and names are the same, and page text still reaches the agent inside `<untrusted>`. What the agent starts only needs to join its stdio to that socket.
-
-## First try: a small Rust pipe
-
-That was `crates/sutradhar-mcp`: std-only Rust, about 370 KB on disk and about 2.4 MB resident. It sent a `{"name"}` line first, then copied bytes in both directions.
-
-Then I had to handle daemon restarts. The pipe kept the agent's `initialize` and `initialized` lines and tracked requests the daemon hadn't answered yet. If the socket closed while stdin was still open, those requests got an error and the pipe reconnected, backing off from 100 ms up to 2 s, for at most 60 s. Once back, it replayed the handshake so the agent didn't have to initialize again. And if no daemon came back, the pipe started one.
-
-## Where that went wrong
-
-That last part was the problem. Every pipe could start a daemon, and so could every browser host. With several agents open, a crash didn't bring back one daemon. It could bring back one per open agent. `systemctl --user stop` didn't really stop sutradhar either, because the next connection started it again.
-
-The pipe lasted one day. It was added and removed on the same date, and pranali replaced it.
-
-## systemd holds the sockets
-
-The fix was to give one owner the right to start the daemon. `sutradhar install` now writes two socket units next to the service, and systemd listens on both:
-
-```ini
-[Socket]
-ListenStream=%t/sutradhar/mcp.sock
-SocketMode=0600
-DirectoryMode=0700
-Service=sutradhar.service
-```
-
-The first connection starts the daemon, whether it comes from a browser's host, an agent or `sutradhar call`. Connections made while it restarts wait in the socket's queue instead of failing. No pipe and no host starts a daemon any more, so a crash can no longer multiply it, and stopping the units really stops it.
-
-The daemon takes its listeners from systemd by name:
-
-```ts
-const n = Number(env.LISTEN_FDS);
-const forUs = Number(env.LISTEN_PID) === pid && n > 0;
-const names = (env.LISTEN_FDNAMES ?? '').split(':');
-// Children (notify-send, ffmpeg…) must not think they were activated.
-delete env.LISTEN_FDS; delete env.LISTEN_PID; delete env.LISTEN_FDNAMES;
-```
-
-Two details matter here. First, the sockets are `PartOf=graphical-session.target`, like the service. Without that, a connection made before the session could start the daemon without `DISPLAY` or `WAYLAND_DISPLAY`. Second, a daemon started at login (not by a connection) could come up before its socket units and bind the paths itself. The service now says `Sockets=sutradhar.socket sutradhar-mcp.socket`, so it always takes them from systemd.
-
-Without the units, in a dev checkout, the CLI and the Node MCP server still start a daemon. A lock file, `daemon.lock`, taken before either socket is touched, keeps it to one. The daemon removes a leftover socket only when connecting to it is refused, which means it belonged to a crashed daemon. It never removes a socket systemd passed in.
-
-## pranali instead of a pipe of my own
-
-[pranali](https://github.com/Theyashsawarkar/pranali) is a small shared pipe, about 2 MB. Its protocol starts with a hello that carries the agent's name and directory, then MCP. When pranali is on `PATH`, `sutradhar mcp` execs it:
-
-```sh
-exec pranali sutradhar --agent "$name" --fallback "$(command -v node || echo node)" "$bundle" mcp --in-process --name "$name"
-```
-
-If no daemon can be reached, `--fallback` runs the old Node server in-process. Without pranali, `sutradhar mcp` is the Node server as before. The tools, names, gates and sessions are the same either way.
-
-Sending the directory in the hello fixed something small: relative paths an agent passes (`screenshot` `save`, `page_pdf`, `record`, `downloads` `read`) now resolve against the agent's own directory. `sutradhar status` also shows the MCP client's name beside each session.
-
-When the daemon restarts, pranali answers the calls that were in flight with:
-
 > restarted while this call was running: it may or may not have happened
 
-Then it reconnects and replays the agent's handshake, so the agent carries on.
+That's what an agent now hears from pranali when the sutradhar daemon goes away in the middle of a call. It's an honest answer. Getting there took two rewrites of the small piece every agent runs, plus a change to who is allowed to start the daemon at all. Each agent's piece now uses ~97% less memory than before, and the browser host uses ~96% less. A crash also no longer brings back one daemon per open agent.
 
-## Stopping without losing a call
+This is for you if you write MCP servers, run user daemons under systemd, or ship a browser extension that talks to a native host. I made the same mistake in all three places: every client was allowed to start the server.
 
-A restart that systemd controls should also be a clean one. On `SIGTERM` the daemon stops accepting connections and refuses new calls with JSON-RPC error -32002:
+## What was wrong
 
-```ts
-if (draining.on) throw Object.assign(new Error(RESTARTING), { code: -32002 });
+sutradhar gives AI agents a real browser. It works with Claude Code, Codex, opencode, Gemini and any other MCP client. The daemon is where everything meets: connected browsers, agent sessions and the tabs each one owns, the risk gates, notifications, the action log, Stop, and the real mouse and keyboard.
+
+Each agent reached that daemon by running `sutradhar mcp`, and `sutradhar mcp` was a full Node MCP server. That meant one Node process per agent, each mostly passing messages to a daemon that already held all the state. Open a few agents and you had a few of them sitting in memory. The browser side looked the same, because the native-messaging host was Node too.
+
+The memory was the part I could see. The ownership problem was worse. Pipes and hosts could each start a daemon. When the daemon crashed, every open agent could bring back its own, so you could end up with one daemon per open agent. `systemctl --user stop` also didn't really stop it, because the next client to connect would start a new one.
+
+## The dead end: a smaller pipe that still started daemons
+
+The first fix went after memory. The daemon learned to serve MCP sessions itself, on `mcp.sock` next to its main socket, with mode 0600. It runs one MCP server per connection, with the same tools, names, gates and sessions. Once the daemon does that, the agent side only has to be a pipe.
+
+So I wrote `crates/sutradhar-mcp`, a std-only Rust pipe: about 370 KB on disk and about 2.4 MB resident. It sent a `{"name"}` preamble and started a daemon if none was running. To survive restarts it kept the agent's `initialize`/`initialized` messages and tracked unanswered requests. It reconnected with a backoff starting at 100 ms and doubling up to 2 s, for up to 60 s, and started a daemon if none came back.
+
+It looked right. Memory was fixed and restarts were handled. But I had shrunk the client without changing what it was allowed to do, and starting a daemon was the problem all along. A small pipe that brings back its own daemon after a crash is still one daemon per open agent. sutradhar-mcp was added and removed on the same day, 2026-11-26, and pranali replaced it. For one release the daemon still accepts its `{"name"}` preamble, for sessions that are still running it.
+
+## The cause: too many owners
+
+The real issue was who starts the daemon, not how much memory the pipe used. Now only systemd socket activation starts it, and no pipe or host does. `sutradhar install` adds two socket units (abridged):
+
+```ini
+# sutradhar.socket: the main socket
+# sutradhar-mcp.socket: MCP sessions
+[Socket]
+ListenStream=…
+SocketMode=0600
+DirectoryMode=0700
+
+[Unit]
+PartOf=graphical-session.target
 ```
 
-The message is "sutradhar is restarting; this call was not run, retry it". The difference from pranali's message matters: this call definitely didn't run, so it's safe to retry. Running calls get up to 20 s to finish, and the unit allows 30. Connections are half-open, so when an agent closes its side, the answers it's owed still arrive for up to 10 s.
+The sockets belong to the graphical session so that no connection starts the daemon before `DISPLAY` or `WAYLAND_DISPLAY` exists. `sutradhar.service` lists both sockets in `Sockets=`, so a daemon started at login also takes them from systemd instead of binding the paths itself. The service has `TimeoutStopSec=30`.
 
-## The browser host went Rust too
+With this setup the daemon starts on the first connection, and connections made while it restarts wait instead of failing. A restart turns into a short wait.
 
-I applied the same idea to the native-messaging host. `crates/sutradhar-host` is std-only, about 400 KB on disk and 2.4 MB resident, against 68 MB for the Node host. It has to relay exactly the bytes the Node host does, including `JSON.stringify(JSON.parse(…))` toward the daemon, with JavaScript's number spelling, escaping and key order. An e2e test compares the bytes from both hosts in both directions.
+A few details mattered more than I expected:
 
-Both hosts also had a real bug. Big messages to the browser are split into `part` frames to fit the browser's 1 MB limit, but they were split at 512 Ki UTF-16 units. A part of CJK text (3 bytes a character) or of escape-heavy text could reach 1.5 MB or more and be refused. Both hosts now split by encoded UTF-8 size, envelope and escapes included, between characters. The tests cover 3 MB of CJK, emoji and escape-heavy lines.
+- **Don't leak activation to children.** `activatedFds` reads `LISTEN_FDS`, `LISTEN_PID` and `LISTEN_FDNAMES` and then deletes them. Otherwise child processes like `notify-send` and `ffmpeg` would think they were socket-activated.
+- **Lock before touching sockets.** `daemon.lock` is taken before either socket is touched, and it keeps a second daemon from starting. A leftover socket is removed only when connecting to it is refused, and never one that systemd passed in.
+- **Keep a dev path.** Without the units (a dev checkout), the CLI and the Node MCP server still start a daemon.
+- **No /tmp.** Without `XDG_RUNTIME_DIR`, the sockets go in `$XDG_STATE_HOME/sutradhar/run`, and a socket directory that isn't yours alone is refused.
 
-## What I'd tell someone else
+## pranali: a pipe that only connects
 
-If many small clients can each start your daemon, a crash multiplies it. Give the starting to one owner (on Linux, systemd socket activation) and let clients only connect. The queue on a held socket also lets a restart look like a short wait instead of an error.
+When pranali is on `PATH`, `sutradhar mcp` becomes:
 
-## Also in this release
+```sh
+exec pranali sutradhar --agent "$name"
+```
 
-- A Spatial look in the browser panel: graphite, rounder cards, near-white where you act, no all-caps headings.
-- The website gets the Spatial look too: graphite glass, a floating navigation bar, no more all-caps labels.
-- Without `XDG_RUNTIME_DIR`, the sockets go in `$XDG_STATE_HOME/sutradhar/run` instead of `/tmp`, and a socket directory that isn't yours alone is refused.
-- A script that submits releases to addons.mozilla.org.
+Its `--fallback` runs the Node server in-process when no daemon can be reached. pranali's hello carries the agent's name and directory. That means relative paths for `screenshot` save, `page_pdf`, `record` and `downloads` read now resolve against the agent's directory, and `sutradhar status` shows the MCP client's name beside each session.
 
-Everything is on [the sutradhar site](https://sutradhar.theyashsawarkar.dev/) and in [the repo](https://github.com/Theyashsawarkar/sutradhar).
+Restarts are handled on both ends:
+
+1. On SIGTERM the daemon stops accepting connections and refuses new calls with JSON-RPC error -32002: `sutradhar is restarting; this call was not run, retry it`.
+2. Running calls get up to 20 s to finish, and the unit allows 30 s.
+3. Connections are half-open, so answers still arrive for up to 10 s after an agent closes its side.
+4. pranali answers any calls it still had in flight with the "may or may not have happened" message from the top of this post, then reconnects and replays the agent's handshake.
+
+The two messages say different things on purpose. One means the call didn't run, so retry. The other means nobody knows. An agent should get to tell those apart.
+
+## The numbers
+
+Per agent, what `sutradhar mcp` starts went from a Node process of about 78 MB to pranali at about 2 MB. Those are the per-process sizes the README and CHANGELOG give, both marked "about".
+
+The native-messaging host is now `crates/sutradhar-host`, std-only Rust: about 400 KB on disk and 2.4 MB resident, down from 68 MB for the Node host (resident sizes as the CHANGELOG states them). It relays exactly the bytes the Node host does, including `JSON.stringify(JSON.parse(…))` toward the daemon, and an e2e test compares the two.
+
+While I was in there I fixed a bug in how messages are cut into parts. Parts used to be cut at 512 Ki UTF-16 units, so a part of CJK or escape-heavy text could reach 1.5 MB or more and be refused by the browser's 1 MB limit. Both hosts now cut parts at 1 MB of encoded UTF-8 (envelope and escapes included), between characters. The tests cover 3 MB of CJK, emoji and escape-heavy lines.
+
+0.1.12 shipped on 2026-11-27. It also brings a Spatial look to the browser panel and the website, and `scripts/amo-submit.mjs` for submitting releases to addons.mozilla.org.
+
+## What to take away
+
+If you have a daemon that several clients talk to, here's the checklist I wish I'd started with:
+
+- One owner starts the daemon. On Linux that can be systemd socket activation. Clients only connect.
+- Put the sockets under `graphical-session.target` if the daemon needs a display.
+- List the sockets in the service's `Sockets=` so a login-started daemon doesn't bind them itself.
+- Clear `LISTEN_*` before you spawn children.
+- Take a lock before touching sockets. Remove a stale socket only when connecting is refused.
+- Give clients two different restart errors: "not run, retry" and "may or may not have happened".
+
+The lesson is the one the dead end taught me: shrinking a client doesn't help if it's still allowed to start the server.
+
+If you run a user daemon that several clients share, what starts it on your machine: systemd, the first client, or something else? I'll answer questions about the unit files.
