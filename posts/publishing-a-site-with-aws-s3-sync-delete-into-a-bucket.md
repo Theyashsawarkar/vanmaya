@@ -2,7 +2,8 @@
 title = "Publishing a site with aws s3 sync --delete into a bucket other sites share"
 summary = "raga's website now publishes to S3 + CloudFront on every push. The upload deletes files, its target comes from a one-line file, and no AWS keys are stored."
 date = 2026-12-26
-category = "devlog"
+category = "cloud"
+series = "aws"
 tool = "raga"
 cover = "publishing-a-site-with-aws-s3-sync-delete-into-a-bucket.png"
 +++
