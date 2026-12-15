@@ -2,7 +2,8 @@
 title = "The server was sized for the build, not the app"
 summary = "A production server cost $96 a month for an app using 400 MB. Every deploy built Docker images on it. Moving the build to CI took the bill to about $22."
 date = 2026-12-16
-category = "backend"
+category = "cloud"
+series = "aws"
 cover = "the-server-was-sized-for-the-build-not-the-app.png"
 +++
 Our production server cost $65 a month. Two more servers we had forgotten about brought the bill to $96. The app on that main server used about 400 MB of memory, and the machine had 8 GB.
