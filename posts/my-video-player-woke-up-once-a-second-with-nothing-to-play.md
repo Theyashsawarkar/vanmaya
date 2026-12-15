@@ -1,129 +1,85 @@
 +++
 title = "My video player woke up once a second with nothing to play"
-summary = "drishya sat hidden and empty, yet made about 155 context switches every two minutes. A save timer and mpv's curl thread were why. Now it's zero."
+summary = "A resident GTK + libmpv player was busy all day while idle. Why it happened, how starting and stopping mpv on demand fixed it, and a checklist for any library that runs its own threads."
 date = 2027-01-16
 category = "linux"
+seo_title = "libmpv idle wake-ups: start mpv only when needed"
+description = "A resident GTK + libmpv player woke once a second while idle. Starting mpv on demand took idle context switches to zero. How, plus a checklist."
+og_title = "My idle video player woke once a second. Now it sleeps."
+og = "my-video-player-woke-up-once-a-second-with-nothing-to-play-og.png"
 tool = "drishya"
 cover = "my-video-player-woke-up-once-a-second-with-nothing-to-play.png"
 +++
-drishya is meant to stay out of the way. It's a keyboard-driven video player for YouTube, your files and any stream, and it can live as one resident process (`drishya daemon`, started with your session as a user service) so the window opens at once when you press the key. Hidden, with nothing loaded, it has nothing to do.
+The window was closed. Nothing was queued and nothing was loaded, and drishya was still waking up all day with nothing to play. drishya is my keyboard-driven video player for YouTube, your files and any stream. In v0.5.0 every one of those idle wake-ups is gone. Two things caused them, and neither ever stopped: a timer of mine and a thread inside a library I embed. Most of the fix was to stop running mpv when nothing needs it.
 
-It wasn't sitting still, though. Hidden, with nothing loaded, the player made about 155 context switches every two minutes. With a video loaded but paused and hidden, it made about 160. Nothing was playing and nothing was on screen, so none of that work was needed.
+## Why idle cost matters here
 
-## What kept waking it
+drishya isn't a program you open and close. It runs as one resident process, `drishya daemon`, and you can start it with your session as a systemd user service so the window opens at once. The player is libmpv bound with ctypes, drawing into a GTK GLArea through mpv's OpenGL renderer.
 
-Two things were running whether or not there was anything to do.
+So the daemon is always there. Whatever it does while you're not watching anything, it does all day. A player that is hidden and empty should do nothing, and mine wasn't doing nothing.
 
-The first was mine. drishya saves where you are in a video every 5 seconds. That timer ran all the time: playing, paused, hidden, or with nothing loaded at all. Every five seconds it woke the player.
+## What was waking it
 
-The second was mpv. drishya plays through libmpv, bound with ctypes. mpv's network thread (`curl`) woke the player once a second, all day, even with no file open.
+There were two culprits.
 
-The timer was easy to fix. The curl thread is mpv's, not mine, so the fix there was to not have mpv running when nothing needs it.
+The first one was mine. drishya saves your position every 5 s so it can resume where you left off. That save ran all the time: while playing, but also while paused, hidden, or with nothing loaded at all. A timer that saves the position of nothing is still a timer, and every tick wakes the process.
 
-## The timer: run only while something plays
+The second one wasn't mine. mpv's network thread (curl) woke the player once a second, all day.
 
-The save timer now starts when playback starts and stops itself when it ends. `playing` is one property, and the tick checks it each time:
+## The obvious suspect, and why it wasn't enough
 
-```python
-@property
-def playing(self):
-    return self.current is not None and not self.paused and not self.idle
+The timer looks like the whole story, and part of the fix is exactly what you'd expect: in v0.5.0 the 5 s save runs only while something plays, and the timer stops itself when playback stops.
 
-def _update_tick(self):
-    """The position is saved every 5 s while something plays, and the
-    timer stops with it: a paused, hidden or empty player doesn't wake."""
-    if self.playing and self._tick_id is None:
-        self._tick_id = GLib.timeout_add_seconds(5, self._save_tick)
+But that alone doesn't get an idle player to quiet. As long as mpv is running, its own thread keeps going, and I can't make it stop from the outside. The paused case shows this clearly. With a video loaded, paused and hidden, mpv has to stay alive, and the player went from about 160 context switches per two minutes to 138. That's better, but nearly all of what's left is mpv's own thread. Fixing my timer fixed my share of the problem, and mpv's share was still there.
 
-def _save_tick(self):
-    if not self.playing:
-        self._tick_id = None
-        return False
-    if self.duration and not self.current.get("live"):
-        self.store.touch(self.current, pos=self.pos, duration=self.duration)
-        if time.monotonic() - self._last_save > 29:   # every 6th tick (timers drift a little)
-            self._last_save = time.monotonic()
-            self.store.flush()
-            self.emit("history")
-    return True
-```
+If a library keeps a thread you can't quiet, the only way to stop it is to not have the library running.
 
-`_update_tick()` is called wherever playback can start: when `pause` changes, when `idle-active` changes, when a file loads, when a seek lands. Returning `False` from the tick removes the GLib timeout, so a paused player has no timer at all.
+## The fix: mpv only when it's needed
 
-The in-memory position is updated every 5 s; the history goes to disk every 30 s, as before. That 30 s write sometimes slipped to 35 s. It's now a check against the monotonic clock with a second of slack (`> 29`), so the sixth tick always counts even when the timer drifts a little.
+In v0.5.0, mpv starts the first time it's needed, which means when the window opens or when there's something to play. It stops again when nothing is loaded and no window is on screen. In the code that's `ensure_player` and `release_player` in `core.py`, and `release_soon` / `_release` in `app.py`.
 
-With no timer while paused, your place is saved when you pause, when you stop, close the window or quit, and when a seek lands. That last one had a gap: a seek while paused wasn't saved before. Now mpv's `restart` event, which fires when a seek lands, writes it to disk if you're paused, since no tick will come along to do it:
+Tearing down an embedded player that draws through OpenGL is where it gets fiddly. Three rules kept it safe:
 
-```python
-if self._seeking:          # a seek landed (paused too): its place is saved now
-    self._seeking = False
-    self.pos = self.player.get("time-pos", self.pos) or self.pos
-    if self.paused:
-        self._save_position()   # to disk: no tick runs while paused
-```
+- **Never release from inside mpv's callbacks.** The release is scheduled on the GLib main loop and never runs inside one of mpv's own event callbacks. Terminating mpv from code that mpv itself is calling into is asking for trouble.
+- **Detach the render surface first.** The render surface is detached before mpv is terminated, so mpv frees its GL objects while the GL context still exists. Do it in the other order and mpv tries to free GL objects with no context to free them in.
+- **Don't release mid-load.** mpv isn't released while a video is pending or the loading stage is up.
 
-## mpv: start late, stop early
+I made one deliberate trade. While a video is loaded, even paused and hidden, mpv keeps running, so the video comes back at once when you return to it. That's why the paused case still has mpv's thread in it, and I'd rather keep that than make you wait for a paused video.
 
-mpv now starts the first time it's needed: when the window shows, or when there's something to play. `ensure_player()` creates it if it isn't there:
+## The numbers
 
-```python
-def ensure_player(self):
-    """mpv, started if it isn't (False: it can't be)."""
-    if self.player is None and self.player_error is None:
-        try:
-            self._start_mpv()
-        except mpv.MPVError as e:
-            self.player_error = str(e)
-            log.error("no player: %s", e)
-    return self.player is not None
-```
+I counted the player's context switches over two minutes in two states, before and after v0.5.0:
 
-Stopping it took more care. The app listens for player and video events, and once mpv reports it's idle, it schedules a release on the main loop. It never tears mpv down from inside one of mpv's own event callbacks:
+| State | Before | After |
+|---|---|---|
+| Idle, hidden, nothing loaded | about 155 | 0 |
+| Video loaded, paused and hidden | about 160 | 138 |
 
-```python
-def release_soon(self, *_):
-    if self._release_id is None and self.core.player is not None and self.core.idle:
-        self._release_id = GLib.idle_add(self._release)
+The first row is the one that matters for a resident daemon. With nothing loaded, the player went from about 155 wake-ups per two minutes to none. The second row is the trade above: mpv stays up for a fast return, and what's left is nearly all mpv's own thread.
 
-def _release(self):
-    self._release_id = None
-    if not self.quitting and not any(w is not None and w.get_visible() for w in (self.window, self.mini)):
-        self.core.release_player()
-    return False
-```
+## Saving your place without the ticking
 
-Then the core checks again. If something is pending, or the loading screen is up, mpv stays:
+Once the save timer stopped running all the time, I had to make sure you never lose your place. v0.5.0 saves it when you pause, when a seek lands, when you stop, when you close the window and when you quit. Before v0.5.0, a seek while paused wasn't saved. That was a real bug, and this work turned it up.
 
-```python
-def release_player(self):
-    if self.player is None or not self.idle or self._pending is not None or self.stage is not None:
-        return False
-    if self.surface is not None:
-        self.surface.detach()      # mpv frees its GL objects while the context exists
-    self.player.terminate()
-    self.player = None
-    self.render_ready, self.paused, self._started = False, True, False
-    return True
-```
+History is still written to disk every 30 s, as before. That write sometimes slipped to 35 s. Now it's a monotonic-clock check of more than 29 s, so it doesn't drift.
 
-The `detach()` comes first for a reason. mpv draws into a GTK `GLArea` through its OpenGL renderer, and it has to free its GL objects while that context still exists. Terminate first and the order is wrong.
+Two smaller fixes came along in the same release:
 
-One choice here was deliberate: mpv stays while a video is loaded, even paused and hidden, so the video comes back at once when you press the key.
+- `queue.json` now records which video was current, including an autoplay pick. After a restart, play resumes that video where you were, not the first one in the queue.
+- If you remove the current video before you play it, drishya no longer starts the next one on its own.
 
-## What it changed
+## What to take away
 
-- Idle, hidden, nothing loaded: about **155** context switches per two minutes before, **none** now.
-- A video loaded, paused and hidden: about **160** before, **138** now, nearly all of it mpv's own thread. That's the price of keeping the video ready, and it's paid only while you have something loaded.
+If you embed libmpv, or any library that brings its own threads, into a long-running app, here's the checklist I ended up with:
 
-## Back on the video you were on
+1. **Find out who's waking you.** Count context switches while the app is idle, in each state that matters to you (empty, paused, hidden), over a fixed window.
+2. **Fix your own timers first.** Run them only while there's work for them to do, and have them stop themselves when the work stops.
+3. **For threads you can't quiet, own the lifetime.** Create the library when it's first needed and terminate it when nothing needs it.
+4. **Tear down from the main loop**, never from inside the library's own callbacks.
+5. **Free GPU resources while the context exists.** Detach the render surface before you terminate.
+6. **Don't tear down mid-operation.** Skip the release while something is pending or loading.
+7. **Save state on events, not only on a clock.** Pause, seek, stop, close and quit are the moments that matter.
 
-A related fix: after a restart, play started the first video in the queue, not the one you were watching. `queue.json` now records which one was current, an autoplay pick too, so play resumes that video where you were. And if you remove that video before you play it, drishya doesn't start the next one on its own.
+The lesson is simple: if a library you embed keeps a thread running that you can't quiet, create it when you need it and terminate it when you don't.
 
-## Also in this release
-
-- **Spatial look**: the window is graphite glass with a lit top edge and 28 px corners (sway's rule matches), with rounder controls throughout. Where you are is near-white, the theme's accent. Without [varna](https://github.com/Theyashsawarkar/varna), the colours are Vayu's Spatial palette.
-- The [website](https://drishya.theyashsawarkar.dev/) has its own address and took the same look: the tool's screenshot blurred behind the page, a centred hero with the logo and the verse, the page you're on as a white pill, glass panels, releases as cards. pranali joins the family list in the footer, and the site builder passes ruff.
-
-The code is on [GitHub](https://github.com/Theyashsawarkar/drishya).
-
-The thing to take from this: if a library you embed keeps a thread running that you can't quiet, create the library when you need it and terminate it when you don't.
+v0.5.0 came out on 2026-11-28. drishya is at https://drishya.theyashsawarkar.dev/.
