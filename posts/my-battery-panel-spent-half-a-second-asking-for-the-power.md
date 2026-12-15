@@ -1,138 +1,83 @@
 +++
-title = "My battery panel spent half a second asking for the power profile"
-summary = "urja ran powerprofilesctl three times on the main loop at every opening. Moving that state into Vyom's daemon took the first frame from 0.5-0.9 s to 25-70 ms."
+title = "My battery card ran powerprofilesctl three times before it drew anything"
+summary = "Why urja's card was slow to open, how reading the power profile from a daemon that was already running fixed it, and why a full, plugged-in laptop showed a blank graph."
 date = 2026-12-30
 category = "linux"
+seo_title = "powerprofilesctl on the main loop: a slow GTK card fixed"
+description = "Why urja's battery card ran powerprofilesctl three times before its first frame, what fixed it, and why full laptops drew blank graphs."
+og_title = "My battery card asked three times before drawing anything"
+og = "my-battery-panel-spent-half-a-second-asking-for-the-power-og.png"
 tool = "urja"
 cover = "my-battery-panel-spent-half-a-second-asking-for-the-power.png"
 +++
-urja is the battery card for [Vyom](https://github.com/Theyashsawarkar/vyom), my keyboard-driven panels for Wayland. You press a key and it shows a charge ring, the time left, the power draw, a 3-hour charge graph, the battery's health and the power profile. Press the key again and it's gone. A panel like that is only worth having if it's there the moment you ask, and urja's first frame took 0.5 to 0.9 seconds to show up. That happened on every opening, not only the first.
+You press the key, and the battery card takes a moment to appear. It's not long, but you notice it. It happened every time you opened it, not just the first.
 
-## Where the half second went
+urja is the battery card for Vyom, a set of keyboard-driven panels for Wayland. A panel you open with a key should be on screen as soon as you press it. Mine wasn't. The cause turned out to be three runs of the same command-line tool, one after another, on the main loop, before the card drew a single pixel. Now the card asks a daemon that was already running, and the wait is gone. Fixing that also led me to a second bug: on a full, plugged-in laptop, the charge graph went blank.
 
-The card asked about the power profile while it was being built. The old path is still in the code for anyone on an older Vyom, so here are the three calls as they run there (the lines are from `urja/__init__.py`, the comments are mine):
+## What was wrong
 
-```python
-# is there a power-profiles-daemon at all?
-util.have("powerprofilesctl") and util.run("powerprofilesctl get")[0] == 0
-# which profiles does it offer?
-avail = util.run("powerprofilesctl list")[1]
-# which one is on?
-self.show_profile(util.run("powerprofilesctl get")[1])
+On every opening, the card wanted to know the current power profile (power-saver, balanced, performance) so it could draw the profile control. To find out, it shelled out to `powerprofilesctl`. Three times:
+
+```sh
+powerprofilesctl get    # is power-profiles-daemon there at all?
+powerprofilesctl list   # which profiles exist?
+powerprofilesctl get    # which one is active?
 ```
 
-Each `powerprofilesctl` run took about 170 ms, and all three ran on the main loop. Nothing got drawn until the last one came back. Three times 170 ms is 510 ms, which is the bottom of that 0.5-0.9 s range before the card has drawn a single widget.
+Each of those ran on the GTK main loop, so nothing else could happen until all three came back. No frame, no input, just waiting. None of the three calls was wrong on its own. One was an availability check, one listed the profiles, and one read the active one. But a card that opens on a key pays for all of them, every time.
 
-The card also had a second, quieter cost. It took its own charge samples for the graph on a 2-minute timer, so the plugin woke up every 2 minutes even while it was hidden.
+## The hunt
 
-## The daemon already had the answer
+The tempting fix is to cache the answer: run the commands once, keep the result, and skip them next time. That would have helped the second opening, but it's wrong in a quieter way. The profile can change while the card is hidden, from kendra or from a key, and a cached answer would just show the old one. Then I'd have needed something to notice the change, and that something already existed.
 
-Vyom runs a daemon all the time anyway. Vyom 0.9 gave it a live state module, `vyom.live`, which watches UPower and power-profiles-daemon and keeps a snapshot current from their own D-Bus signals. That meant the information urja kept asking for was already sitting in a process that was running.
+power-profiles-daemon announces every profile change on D-Bus. Vyom 0.9 added a live state (`vyom.live`) that listens to those signals and keeps the current values. So the answer was already sitting in a process that was running anyway, and it stayed current because the daemon itself kept it current. urja didn't need to ask anyone. It just needed to read what Vyom already knew.
 
-urja picks it up when it's there and falls back when it isn't:
+## The fix
 
-```python
-try:            # Vyom 0.9's live state: UPower and power-profiles-daemon, kept current by their signals
-    from vyom import live as state
-except ImportError:
-    state = None
-```
+In v0.4.0, with Vyom's live state available, the card reads the power profile from it and runs no commands at all when it opens.
 
-Reading the profile is now a dictionary lookup:
+Switching profiles changed too. It's now a D-Bus call that doesn't wait: the control redraws right away, and the daemon's own signal confirms the switch when it comes. Because the card listens to the same signals, a profile switched somewhere else, from kendra or a key, redraws urja's control as well.
 
-```python
-def live_profiles(self):
-    """(offered, active) from Vyom's live state, or None (an older Vyom,
-    no power-profiles-daemon): then powerprofilesctl, as before."""
-    snap = state.get("power_profiles") if state is not None else None
-    return (snap["profiles"], snap["active"]) if snap and snap.get("profiles") else None
-```
+The graph's own charge samples changed the same way. They used to be taken every 2 minutes. Now they're taken when UPower says the charge or the state changed, so there are no wakeups while the card is hidden.
 
-Switching doesn't wait either. The control redraws right away and the daemon's signal confirms the switch:
+If Vyom's live state isn't there, nothing breaks. Samples are still taken every 2 minutes, and the profile still comes from `powerprofilesctl`, as before.
 
-```python
-def set_profile(self, key):
-    if self.live_profiles():
-        self.show_profile(key)      # at once; the daemon's signal confirms it
-        state.set_power_profile(key)
-        return
-    util.run(["powerprofilesctl", "set", key])
-    self.show_profile(util.run("powerprofilesctl get")[1])
-```
+## The numbers
 
-urja also watches `power_profiles`, so a switch made somewhere else (from kendra, the quick settings card, or from a key) redraws the control if the card is showing one.
+Here's what the changelog for v0.4.0 records for the time to the card's first frame on opening:
 
-The 2-minute timer went away too. With the live state, a sample is taken only when UPower says the charge or the state changed:
+- **before:** 0.5-0.9 s (500-900 ms) on every opening, with three `powerprofilesctl` runs on the main loop
+- **after:** 25-70 ms, with the profile read from Vyom's live state
+
+Each `powerprofilesctl` run took 170 ms. Three of them come to 3 × 170 ms = 510 ms, which accounts for most of the old wait before the card had even started drawing.
+
+## The blank graph
+
+While I was in this code, v0.5.0 went further. With Vyom 0.10, the charge graph comes from Vyom's battery history: UPower's own record is read once, then every change since is added. There's no fetch on opening and urja takes no samples of its own. The graph is whole on every opening, and also after Vyom restarts.
+
+That's also where my dead end was. Asking UPower for only the time window the graph shows looked like the obvious, efficient thing to do: why fetch more than you'll draw? But UPower's history records only changes, so a quiet battery has very few points. If the charge hadn't moved for 3 hours (plugged in and full), there was no point inside the window, and UPower leaves out the point before the window when you ask for the window only. Nothing in the window meant nothing to draw, so the graph was blank exactly when the battery was at its most boring.
+
+The fix asks UPower for the whole record, which is only a few hundred points, and carries in the charge at the moment the window starts. The graph's bins already carry the last known value forward, so once that starting value is there, a flat line draws as a flat line.
+
+The idea, in a sketch (not urja's exact code):
 
 ```python
-elif state is not None:
-    # A sample when UPower says the charge or state changed, no
-    # wakeups in between.
-    self.sample()
-    state.watch("battery", lambda _s: self.sample())
+def since(points, start):
+    """Points from start on, led by the value in effect at start."""
+    before = [p for p in points if p.time <= start]
+    after = [p for p in points if p.time > start]
+    if before:
+        after.insert(0, Point(start, before[-1].value))
+    return after
 ```
 
-That was v0.4.0. The first frame came in at 25-70 ms, down from 0.5-0.9 s.
+## What I'd take away
 
-## The graph went the same way
+Two things, both easy to forget:
 
-One part of the card still fetched data when it opened: the charge graph. It read UPower's history over D-Bus in the background and filled the gaps with urja's own samples. Those samples live in the plugin's memory, so a Vyom restart threw them away.
+- **A panel that opens on a key should only draw when it opens.** Anything it needs to know should already be known. If a daemon is already running and announcing changes, read from it, and let its signals keep you current. Don't spawn processes on the main loop to ask again.
+- **When a history records only changes, keep the point before the window.** If you don't, a value that didn't change looks the same as a value that's missing.
 
-Vyom 0.10's live state keeps the battery's history as well: it reads UPower's own record once and adds every change after that. In v0.5.0, urja reads the graph straight from it:
+v0.4.0 also brought the Spatial look (thicker pill sliders and bars, and a light rim on the profile under the cursor), new screenshots taken with made-up demo data, and a website closer to Vayu's. urja is at https://urja.theyashsawarkar.dev/.
 
-```python
-if self.live_history:
-    h = state.history("battery", seconds=battery.HISTORY)
-    if h is not None:
-        return h
-return sorted(getattr(self, "hist", []) + list(self.samples))
-```
-
-When that's available, `fetch_history` returns at once and urja takes no samples of its own. Because the record is in the daemon, the graph is whole on every opening and also after Vyom restarts.
-
-## Why a full battery drew an empty graph
-
-While I was moving the graph, a bug came up. If the laptop had been plugged in and full for 3 hours, the graph was blank. That's the most ordinary state a laptop on a desk is in.
-
-UPower's history only records changes. urja used to ask `GetHistory` for the last 3 hours. If the charge hadn't moved in that time, the window held no points at all, and UPower leaves out the point just before the window when you ask for the window only. So the charge was known (100%, unchanged), but the answer came back empty.
-
-The fix in `urja/battery.py` asks for the whole record, which is a few hundred points, and cuts the window itself:
-
-```python
-# all of it (a few hundred points): asked for the window only,
-# UPower leaves out the point before it, so a charge that hasn't
-# moved for 3 hours (plugged in, full) came back as nothing
-rows = call(path, "org.freedesktop.UPower.Device", "GetHistory",
-            GLib.Variant("(suu)", ("charge", 0, 100000)), "(a(udu))")[0]
-return since(sorted((t, v, st == 1) for t, v, st in rows), seconds)
-```
-
-`since` keeps the points inside the window plus the one before it, which is the charge at the moment the window starts:
-
-```python
-def since(points, seconds, now=None):
-    """The points in the last `seconds`, and the one before them (the
-    charge when the window starts: UPower writes only changes)."""
-    cut = (now or time.time()) - seconds
-    i = next((k for k, p in enumerate(points) if p[0] >= cut), len(points))
-    return points[max(0, i - 1):]
-```
-
-The graph's binning already carries the last known value forward, so a single point from four hours ago is enough to draw a flat line at 100% across the whole window.
-
-## What changed
-
-- First frame: 25-70 ms, down from 0.5-0.9 s on every opening.
-- No wakeups while the card is hidden. Samples follow UPower's change signals, or Vyom keeps the history and urja takes none.
-- The charge graph is whole on opening and after a Vyom restart, and a battery that's sat unchanged for 3 hours no longer draws a blank one.
-- An older Vyom still works. Without the live state, the profile comes from `powerprofilesctl` and samples run on the 2-minute timer, as before.
-
-## Also in this release
-
-v0.4.0 also brought the Spatial look: thicker pill sliders and bars, and a light rim on the profile under the cursor. There are new screenshots, taken with made-up demo data. The [website](https://urja.theyashsawarkar.dev/) moved closer to Vayu's own: graphite glass, a floating navigation bar, and releases shown as cards.
-
-## What I'd take from it
-
-A panel that opens on a key should only draw when it opens. Anything it has to ask the system belongs in something that's already running, kept current from the system's own signals. And when a history only records changes, keep the point before the window. Without it, a quiet stretch looks exactly like having no data.
-
-The code is in [urja](https://github.com/Theyashsawarkar/urja) and the live state is in [Vyom](https://github.com/Theyashsawarkar/vyom).
+If you've written a panel or widget that shows the power profile: did you listen to power-profiles-daemon on D-Bus yourself, or go through something shared like this? I'd like to hear how you handled the case where the daemon isn't running.

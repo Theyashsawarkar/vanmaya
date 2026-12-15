@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My battery panel spent half a second asking for the power profile · Yash Sawarkar</title>
-<meta name="description" content="urja ran powerprofilesctl three times on the main loop at every opening. Moving that state into Vyom&#x27;s daemon took the first frame from 0.5-0.9 s to 25-70 ms.">
+<title>powerprofilesctl on the main loop: a slow GTK card fixed</title>
+<meta name="description" content="Why urja&#x27;s battery card ran powerprofilesctl three times before its first frame, what fixed it, and why full laptops drew blank graphs.">
 <link rel="canonical" href="https://blogs.theyashsawarkar.dev/p/my-battery-panel-spent-half-a-second-asking-for-the-power/">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="My battery panel spent half a second asking for the power profile">
-<meta property="og:description" content="urja ran powerprofilesctl three times on the main loop at every opening. Moving that state into Vyom&#x27;s daemon took the first frame from 0.5-0.9 s to 25-70 ms.">
+<meta property="og:title" content="My battery card asked three times before drawing anything">
+<meta property="og:description" content="Why urja&#x27;s battery card ran powerprofilesctl three times before its first frame, what fixed it, and why full laptops drew blank graphs.">
 <meta property="og:url" content="https://blogs.theyashsawarkar.dev/p/my-battery-panel-spent-half-a-second-asking-for-the-power/">
 <meta property="og:site_name" content="Yash Sawarkar · Blog">
-<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/my-battery-panel-spent-half-a-second-asking-for-the-power.png">
+<meta property="og:image" content="https://blogs.theyashsawarkar.dev/media/my-battery-panel-spent-half-a-second-asking-for-the-power-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/my-battery-panel-spent-half-a-second-asking-for-the-power.png">
+<meta name="twitter:image" content="https://blogs.theyashsawarkar.dev/media/my-battery-panel-spent-half-a-second-asking-for-the-power-og.png">
 <link rel="icon" href="/assets/logo.svg?v=cac9e2f67f" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Yash Sawarkar · Blog" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,7 +25,7 @@
 <script src="/assets/app.js?v=cac9e2f67f" defer></script>
 <meta name="robots" content="noindex">
 <meta property="article:published_time" content="2026-12-30">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "My battery panel spent half a second asking for the power profile", "description": "urja ran powerprofilesctl three times on the main loop at every opening. Moving that state into Vyom's daemon took the first frame from 0.5-0.9 s to 25-70 ms.", "datePublished": "2026-12-30", "url": "https://blogs.theyashsawarkar.dev/p/my-battery-panel-spent-half-a-second-asking-for-the-power/", "wordCount": 1279, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "My battery card ran powerprofilesctl three times before it drew anything", "description": "Why urja's card was slow to open, how reading the power profile from a daemon that was already running fixed it, and why a full, plugged-in laptop showed a blank graph.", "datePublished": "2026-12-30", "url": "https://blogs.theyashsawarkar.dev/p/my-battery-panel-spent-half-a-second-asking-for-the-power/", "wordCount": 1110, "author": {"@type": "Person", "name": "Yash Sawarkar", "url": "https://theyashsawarkar.dev/"}}</script>
 </head>
 <body class="reading">
 <a class="skip" href="#main">Skip to the content</a>
@@ -39,91 +39,54 @@
   <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </nav>
 <main class="wrap" id="main" tabindex="-1">
-<article class="post" data-slug="my-battery-panel-spent-half-a-second-asking-for-the-power" data-title="My battery panel spent half a second asking for the power profile">
+<article class="post" data-slug="my-battery-panel-spent-half-a-second-asking-for-the-power" data-title="My battery card ran powerprofilesctl three times before it drew anything">
 <header class="art-head">
   <div class="cats"><button class="chip" type="button" data-topic="linux" aria-label="Search posts in Linux desktop">Linux desktop</button><button class="chip" type="button" data-tag="urja" aria-label="Search posts tagged urja">urja</button></div>
-  <h1>My battery panel spent half a second asking for the power profile</h1>
-  <p class="sub">urja ran powerprofilesctl three times on the main loop at every opening. Moving that state into Vyom&#x27;s daemon took the first frame from 0.5-0.9 s to 25-70 ms.</p>
-  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-30">30 Dec 2026</time> · 6 min read</span></div>
+  <h1>My battery card ran powerprofilesctl three times before it drew anything</h1>
+  <p class="sub">Why urja&#x27;s card was slow to open, how reading the power profile from a daemon that was already running fixed it, and why a full, plugged-in laptop showed a blank graph.</p>
+  <div class="byline glass"><a class="av" href="https://theyashsawarkar.dev/" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · <time datetime="2026-12-30">30 Dec 2026</time> · 5 min read</span></div>
 </header>
-<div class="art-cover cover" style="background-image:url(/media/my-battery-panel-spent-half-a-second-asking-for-the-power.png);view-transition-name:c-my-battery-panel-spent-half-a-second-asking-for-the-power" role="img" aria-label="My battery panel spent half a second asking for the power profile"></div>
+<div class="art-cover cover" style="background-image:url(/media/my-battery-panel-spent-half-a-second-asking-for-the-power.png);view-transition-name:c-my-battery-panel-spent-half-a-second-asking-for-the-power" role="img" aria-label="My battery card ran powerprofilesctl three times before it drew anything"></div>
 
 <div class="art">
-  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#where-the-half-second-went" data-h="where-the-half-second-went">Where the half second went</a><a href="#the-daemon-already-had-the-answer" data-h="the-daemon-already-had-the-answer">The daemon already had the answer</a><a href="#the-graph-went-the-same-way" data-h="the-graph-went-the-same-way">The graph went the same way</a><a href="#why-a-full-battery-drew-an-empty-graph" data-h="why-a-full-battery-drew-an-empty-graph">Why a full battery drew an empty graph</a><a href="#what-changed" data-h="what-changed">What changed</a><a href="#also-in-this-release" data-h="also-in-this-release">Also in this release</a><a href="#what-id-take-from-it" data-h="what-id-take-from-it">What I&#x27;d take from it</a></div></aside>
-  <div class="prose" id="prose"><p>urja is the battery card for <a href="https://github.com/Theyashsawarkar/vyom" rel="noopener">Vyom</a>, my keyboard-driven panels for Wayland. You press a key and it shows a charge ring, the time left, the power draw, a 3-hour charge graph, the battery's health and the power profile. Press the key again and it's gone. A panel like that is only worth having if it's there the moment you ask, and urja's first frame took 0.5 to 0.9 seconds to show up. That happened on every opening, not only the first.</p>
-<h2 id="where-the-half-second-went">Where the half second went</h2>
-<p>The card asked about the power profile while it was being built. The old path is still in the code for anyone on an older Vyom, so here are the three calls as they run there (the lines are from <code>urja/__init__.py</code>, the comments are mine):</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="c1"># is there a power-profiles-daemon at all?</span>
-<span class="n">util</span><span class="o">.</span><span class="n">have</span><span class="p">(</span><span class="s2">"powerprofilesctl"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">util</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"powerprofilesctl get"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
-<span class="c1"># which profiles does it offer?</span>
-<span class="n">avail</span> <span class="o">=</span> <span class="n">util</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"powerprofilesctl list"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
-<span class="c1"># which one is on?</span>
-<span class="bp">self</span><span class="o">.</span><span class="n">show_profile</span><span class="p">(</span><span class="n">util</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"powerprofilesctl get"</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span></code></pre>
-<p>Each <code>powerprofilesctl</code> run took about 170 ms, and all three ran on the main loop. Nothing got drawn until the last one came back. Three times 170 ms is 510 ms, which is the bottom of that 0.5-0.9 s range before the card has drawn a single widget.</p>
-<p>The card also had a second, quieter cost. It took its own charge samples for the graph on a 2-minute timer, so the plugin woke up every 2 minutes even while it was hidden.</p>
-<h2 id="the-daemon-already-had-the-answer">The daemon already had the answer</h2>
-<p>Vyom runs a daemon all the time anyway. Vyom 0.9 gave it a live state module, <code>vyom.live</code>, which watches UPower and power-profiles-daemon and keeps a snapshot current from their own D-Bus signals. That meant the information urja kept asking for was already sitting in a process that was running.</p>
-<p>urja picks it up when it's there and falls back when it isn't:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">try</span><span class="p">:</span>            <span class="c1"># Vyom 0.9's live state: UPower and power-profiles-daemon, kept current by their signals</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">vyom</span><span class="w"> </span><span class="kn">import</span> <span class="n">live</span> <span class="k">as</span> <span class="n">state</span>
-<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-    <span class="n">state</span> <span class="o">=</span> <span class="kc">None</span></code></pre>
-<p>Reading the profile is now a dictionary lookup:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">live_profiles</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""(offered, active) from Vyom's live state, or None (an older Vyom,</span>
-<span class="sd">    no power-profiles-daemon): then powerprofilesctl, as before."""</span>
-    <span class="n">snap</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"power_profiles"</span><span class="p">)</span> <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">snap</span><span class="p">[</span><span class="s2">"profiles"</span><span class="p">],</span> <span class="n">snap</span><span class="p">[</span><span class="s2">"active"</span><span class="p">])</span> <span class="k">if</span> <span class="n">snap</span> <span class="ow">and</span> <span class="n">snap</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profiles"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></code></pre>
-<p>Switching doesn't wait either. The control redraws right away and the daemon's signal confirms the switch:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">set_profile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">live_profiles</span><span class="p">():</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">show_profile</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>      <span class="c1"># at once; the daemon's signal confirms it</span>
-        <span class="n">state</span><span class="o">.</span><span class="n">set_power_profile</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">return</span>
-    <span class="n">util</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"powerprofilesctl"</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">,</span> <span class="n">key</span><span class="p">])</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">show_profile</span><span class="p">(</span><span class="n">util</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"powerprofilesctl get"</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span></code></pre>
-<p>urja also watches <code>power_profiles</code>, so a switch made somewhere else (from kendra, the quick settings card, or from a key) redraws the control if the card is showing one.</p>
-<p>The 2-minute timer went away too. With the live state, a sample is taken only when UPower says the charge or the state changed:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">elif</span> <span class="n">state</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="c1"># A sample when UPower says the charge or state changed, no</span>
-    <span class="c1"># wakeups in between.</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">()</span>
-    <span class="n">state</span><span class="o">.</span><span class="n">watch</span><span class="p">(</span><span class="s2">"battery"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_s</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">())</span></code></pre>
-<p>That was v0.4.0. The first frame came in at 25-70 ms, down from 0.5-0.9 s.</p>
-<h2 id="the-graph-went-the-same-way">The graph went the same way</h2>
-<p>One part of the card still fetched data when it opened: the charge graph. It read UPower's history over D-Bus in the background and filled the gaps with urja's own samples. Those samples live in the plugin's memory, so a Vyom restart threw them away.</p>
-<p>Vyom 0.10's live state keeps the battery's history as well: it reads UPower's own record once and adds every change after that. In v0.5.0, urja reads the graph straight from it:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">live_history</span><span class="p">:</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">history</span><span class="p">(</span><span class="s2">"battery"</span><span class="p">,</span> <span class="n">seconds</span><span class="o">=</span><span class="n">battery</span><span class="o">.</span><span class="n">HISTORY</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">h</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">h</span>
-<span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"hist"</span><span class="p">,</span> <span class="p">[])</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">))</span></code></pre>
-<p>When that's available, <code>fetch_history</code> returns at once and urja takes no samples of its own. Because the record is in the daemon, the graph is whole on every opening and also after Vyom restarts.</p>
-<h2 id="why-a-full-battery-drew-an-empty-graph">Why a full battery drew an empty graph</h2>
-<p>While I was moving the graph, a bug came up. If the laptop had been plugged in and full for 3 hours, the graph was blank. That's the most ordinary state a laptop on a desk is in.</p>
-<p>UPower's history only records changes. urja used to ask <code>GetHistory</code> for the last 3 hours. If the charge hadn't moved in that time, the window held no points at all, and UPower leaves out the point just before the window when you ask for the window only. So the charge was known (100%, unchanged), but the answer came back empty.</p>
-<p>The fix in <code>urja/battery.py</code> asks for the whole record, which is a few hundred points, and cuts the window itself:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="c1"># all of it (a few hundred points): asked for the window only,</span>
-<span class="c1"># UPower leaves out the point before it, so a charge that hasn't</span>
-<span class="c1"># moved for 3 hours (plugged in, full) came back as nothing</span>
-<span class="n">rows</span> <span class="o">=</span> <span class="n">call</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"org.freedesktop.UPower.Device"</span><span class="p">,</span> <span class="s2">"GetHistory"</span><span class="p">,</span>
-            <span class="n">GLib</span><span class="o">.</span><span class="n">Variant</span><span class="p">(</span><span class="s2">"(suu)"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"charge"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">100000</span><span class="p">)),</span> <span class="s2">"(a(udu))"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-<span class="k">return</span> <span class="n">since</span><span class="p">(</span><span class="nb">sorted</span><span class="p">((</span><span class="n">t</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">st</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">st</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">),</span> <span class="n">seconds</span><span class="p">)</span></code></pre>
-<p><code>since</code> keeps the points inside the window plus the one before it, which is the charge at the moment the window starts:</p>
-<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">since</span><span class="p">(</span><span class="n">points</span><span class="p">,</span> <span class="n">seconds</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""The points in the last `seconds`, and the one before them (the</span>
-<span class="sd">    charge when the window starts: UPower writes only changes)."""</span>
-    <span class="n">cut</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span> <span class="o">-</span> <span class="n">seconds</span>
-    <span class="n">i</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">points</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">cut</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">points</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">points</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):]</span></code></pre>
-<p>The graph's binning already carries the last known value forward, so a single point from four hours ago is enough to draw a flat line at 100% across the whole window.</p>
-<h2 id="what-changed">What changed</h2>
-<ul><li>First frame: 25-70 ms, down from 0.5-0.9 s on every opening.</li><li>No wakeups while the card is hidden. Samples follow UPower's change signals, or Vyom keeps the history and urja takes none.</li><li>The charge graph is whole on opening and after a Vyom restart, and a battery that's sat unchanged for 3 hours no longer draws a blank one.</li><li>An older Vyom still works. Without the live state, the profile comes from <code>powerprofilesctl</code> and samples run on the 2-minute timer, as before.</li></ul>
-<h2 id="also-in-this-release">Also in this release</h2>
-<p>v0.4.0 also brought the Spatial look: thicker pill sliders and bars, and a light rim on the profile under the cursor. There are new screenshots, taken with made-up demo data. The <a href="https://urja.theyashsawarkar.dev/" rel="noopener">website</a> moved closer to Vayu's own: graphite glass, a floating navigation bar, and releases shown as cards.</p>
-<h2 id="what-id-take-from-it">What I'd take from it</h2>
-<p>A panel that opens on a key should only draw when it opens. Anything it has to ask the system belongs in something that's already running, kept current from the system's own signals. And when a history only records changes, keep the point before the window. Without it, a quiet stretch looks exactly like having no data.</p>
-<p>The code is in <a href="https://github.com/Theyashsawarkar/urja" rel="noopener">urja</a> and the live state is in <a href="https://github.com/Theyashsawarkar/vyom" rel="noopener">Vyom</a>.</p></div>
+  <aside class="toc" aria-label="On this page"><b>On this page</b><div class="toc-list"><span class="toc-line" aria-hidden="true"></span><span class="toc-mark" aria-hidden="true"></span><a href="#what-was-wrong" data-h="what-was-wrong">What was wrong</a><a href="#the-hunt" data-h="the-hunt">The hunt</a><a href="#the-fix" data-h="the-fix">The fix</a><a href="#the-numbers" data-h="the-numbers">The numbers</a><a href="#the-blank-graph" data-h="the-blank-graph">The blank graph</a><a href="#what-id-take-away" data-h="what-id-take-away">What I&#x27;d take away</a></div></aside>
+  <div class="prose" id="prose"><p>You press the key, and the battery card takes a moment to appear. It's not long, but you notice it. It happened every time you opened it, not just the first.</p>
+<p>urja is the battery card for Vyom, a set of keyboard-driven panels for Wayland. A panel you open with a key should be on screen as soon as you press it. Mine wasn't. The cause turned out to be three runs of the same command-line tool, one after another, on the main loop, before the card drew a single pixel. Now the card asks a daemon that was already running, and the wait is gone. Fixing that also led me to a second bug: on a full, plugged-in laptop, the charge graph went blank.</p>
+<h2 id="what-was-wrong">What was wrong</h2>
+<p>On every opening, the card wanted to know the current power profile (power-saver, balanced, performance) so it could draw the profile control. To find out, it shelled out to <code>powerprofilesctl</code>. Three times:</p>
+<pre class="glass"><span class="lang">sh</span><button class="copy" type="button">Copy</button><code>powerprofilesctl<span class="w"> </span>get<span class="w">    </span><span class="c1"># is power-profiles-daemon there at all?</span>
+powerprofilesctl<span class="w"> </span>list<span class="w">   </span><span class="c1"># which profiles exist?</span>
+powerprofilesctl<span class="w"> </span>get<span class="w">    </span><span class="c1"># which one is active?</span></code></pre>
+<p>Each of those ran on the GTK main loop, so nothing else could happen until all three came back. No frame, no input, just waiting. None of the three calls was wrong on its own. One was an availability check, one listed the profiles, and one read the active one. But a card that opens on a key pays for all of them, every time.</p>
+<h2 id="the-hunt">The hunt</h2>
+<p>The tempting fix is to cache the answer: run the commands once, keep the result, and skip them next time. That would have helped the second opening, but it's wrong in a quieter way. The profile can change while the card is hidden, from kendra or from a key, and a cached answer would just show the old one. Then I'd have needed something to notice the change, and that something already existed.</p>
+<p>power-profiles-daemon announces every profile change on D-Bus. Vyom 0.9 added a live state (<code>vyom.live</code>) that listens to those signals and keeps the current values. So the answer was already sitting in a process that was running anyway, and it stayed current because the daemon itself kept it current. urja didn't need to ask anyone. It just needed to read what Vyom already knew.</p>
+<h2 id="the-fix">The fix</h2>
+<p>In v0.4.0, with Vyom's live state available, the card reads the power profile from it and runs no commands at all when it opens.</p>
+<p>Switching profiles changed too. It's now a D-Bus call that doesn't wait: the control redraws right away, and the daemon's own signal confirms the switch when it comes. Because the card listens to the same signals, a profile switched somewhere else, from kendra or a key, redraws urja's control as well.</p>
+<p>The graph's own charge samples changed the same way. They used to be taken every 2 minutes. Now they're taken when UPower says the charge or the state changed, so there are no wakeups while the card is hidden.</p>
+<p>If Vyom's live state isn't there, nothing breaks. Samples are still taken every 2 minutes, and the profile still comes from <code>powerprofilesctl</code>, as before.</p>
+<h2 id="the-numbers">The numbers</h2>
+<p>Here's what the changelog for v0.4.0 records for the time to the card's first frame on opening:</p>
+<ul><li><strong>before:</strong> 0.5-0.9 s (500-900 ms) on every opening, with three <code>powerprofilesctl</code> runs on the main loop</li><li><strong>after:</strong> 25-70 ms, with the profile read from Vyom's live state</li></ul>
+<p>Each <code>powerprofilesctl</code> run took 170 ms. Three of them come to 3 × 170 ms = 510 ms, which accounts for most of the old wait before the card had even started drawing.</p>
+<h2 id="the-blank-graph">The blank graph</h2>
+<p>While I was in this code, v0.5.0 went further. With Vyom 0.10, the charge graph comes from Vyom's battery history: UPower's own record is read once, then every change since is added. There's no fetch on opening and urja takes no samples of its own. The graph is whole on every opening, and also after Vyom restarts.</p>
+<p>That's also where my dead end was. Asking UPower for only the time window the graph shows looked like the obvious, efficient thing to do: why fetch more than you'll draw? But UPower's history records only changes, so a quiet battery has very few points. If the charge hadn't moved for 3 hours (plugged in and full), there was no point inside the window, and UPower leaves out the point before the window when you ask for the window only. Nothing in the window meant nothing to draw, so the graph was blank exactly when the battery was at its most boring.</p>
+<p>The fix asks UPower for the whole record, which is only a few hundred points, and carries in the charge at the moment the window starts. The graph's bins already carry the last known value forward, so once that starting value is there, a flat line draws as a flat line.</p>
+<p>The idea, in a sketch (not urja's exact code):</p>
+<pre class="glass"><span class="lang">python</span><button class="copy" type="button">Copy</button><code><span class="k">def</span><span class="w"> </span><span class="nf">since</span><span class="p">(</span><span class="n">points</span><span class="p">,</span> <span class="n">start</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Points from start on, led by the value in effect at start."""</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">points</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">time</span> <span class="o">&lt;=</span> <span class="n">start</span><span class="p">]</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">points</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">time</span> <span class="o">&gt;</span> <span class="n">start</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">before</span><span class="p">:</span>
+        <span class="n">after</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">Point</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">value</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">after</span></code></pre>
+<h2 id="what-id-take-away">What I'd take away</h2>
+<p>Two things, both easy to forget:</p>
+<ul><li><strong>A panel that opens on a key should only draw when it opens.</strong> Anything it needs to know should already be known. If a daemon is already running and announcing changes, read from it, and let its signals keep you current. Don't spawn processes on the main loop to ask again.</li><li><strong>When a history records only changes, keep the point before the window.</strong> If you don't, a value that didn't change looks the same as a value that's missing.</li></ul>
+<p>v0.4.0 also brought the Spatial look (thicker pill sliders and bars, and a light rim on the profile under the cursor), new screenshots taken with made-up demo data, and a website closer to Vayu's. urja is at https://urja.theyashsawarkar.dev/.</p>
+<p>If you've written a panel or widget that shows the power profile: did you listen to power-profiles-daemon on D-Bus yourself, or go through something shared like this? I'd like to hear how you handled the case where the daemon isn't running.</p></div>
   <div></div>
 </div>
 </article>
