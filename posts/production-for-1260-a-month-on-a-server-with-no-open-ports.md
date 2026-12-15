@@ -2,7 +2,8 @@
 title = "Production for ₹1,260 a month, on a server with no open ports"
 summary = "A backlink service's API went from Docker on a laptop to AWS in one day: no inbound ports, put-only backups, staging, auto-rollback and 9 alarms."
 date = 2027-01-03
-category = "backend"
+category = "cloud"
+series = "aws"
 cover = "production-for-1260-a-month-on-a-server-with-no-open-ports.png"
 +++
 Until 10 December, the dashboard and API of a backlink/SEO service ran only in Docker on my laptop. Nothing was backed up anywhere else. Nothing sent alerts.
