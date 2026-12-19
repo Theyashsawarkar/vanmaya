@@ -311,8 +311,9 @@ HEART = ('<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" ar
          'A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z"/></svg>')
 
 
-def icon(cat, size=24):
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+def icon(cat, size=24, cls=""):
+    cls = f' class="{cls}"' if cls else ""
+    return (f'<svg{cls} width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS.get(cat, ICONS["default"])}</svg>')
 
 
@@ -390,17 +391,16 @@ class Site:
                 f'<h3>{esc(p["title"])}</h3><p>{esc(p["summary"])}</p>{self.meta_row(p)}</div></a>')
 
     def nav(self, current):
-        # the portfolio's pattern: a glass dock at the bottom; each topic is an icon whose name opens beside it
-        # (the page you're on stays open, in the near-white pill); no browser tooltips, the names say it
+        # the dock: Alaṅkāra's (assets/alankara, a pinned copy: `alankara sync . --to assets/alankara`), the portfolio's
+        # pattern; each topic is an icon whose name opens beside it, the page you're on in the near-white capsule; no
+        # browser tooltips, the names say it. The search button rides at its end.
         links = "".join(
-            f'<a href="/c/{k}/"{" class=on aria-current=page" if k == current else ""}>'
-            f'{"<span class=ind></span>" if k == current else ""}<span class="ic">{icon(k, 18)}</span>'
-            f'<span class="lb"><span class="t">{esc(c["title"].replace(" & infra", ""))}</span></span></a>'
+            f'<a href="/c/{k}/"{" class=on aria-current=page" if k == current else ""}>{icon(k, 18, "ic")}'
+            f'<span class="lb">{esc(c["title"].replace(" & infra", ""))}</span></a>'
             for k, c in self.cats.items())
-        home = ' class="mark on" aria-current="page"' if current == "home" else ' class="mark"'
-        return f'''<nav class="dock glass" id="nav" aria-label="Site">
-  <a{home} href="/" aria-label="Blog home, all posts"><img src="/assets/logo.svg?v={self.v}" width="28" height="28" alt=""></a>
-  <span class="sep"></span>
+        home = ' class="home on" aria-current="page"' if current == "home" else ' class="home"'
+        return f'''<nav class="dock" id="nav" aria-label="Site">
+  <a{home} href="/" aria-label="Blog home, all posts"><img src="/assets/logo.svg?v={self.v}" width="34" height="34" alt=""></a>
   <div class="tabs">{links}</div>
   <span class="sep"></span>
   <button class="icon-btn" type="button" id="open-search" aria-label="Search (/)">{SEARCH}</button>
@@ -458,8 +458,10 @@ class Site:
 <link rel="alternate" type="application/rss+xml" title="{esc(a["title"])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/alankara/dock.css?v={self.v}">
 <link rel="stylesheet" href="/assets/style.css?v={self.v}">
 <script>document.documentElement.classList.add("js");window.VM={cfg}</script>
+<script src="/assets/alankara/dock.js?v={self.v}" defer></script>
 <script src="/assets/app.js?v={self.v}" defer></script>
 {extra_head}</head>
 <body class="{page_class}">
@@ -623,7 +625,7 @@ class Site:
 
 def asset_hash():
     h = hashlib.sha256()
-    for name in ("style.css", "app.js", "logo.svg"):
+    for name in ("style.css", "app.js", "logo.svg", "alankara/dock.css", "alankara/dock.js"):
         with open(os.path.join(ROOT, "assets", name), "rb") as f:
             h.update(f.read())
     return h.hexdigest()[:10]

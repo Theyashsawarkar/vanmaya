@@ -119,6 +119,12 @@ class Site(unittest.TestCase):
                     self.assertNotRegex(f.read(), r"art-(linux|ai|backend|mobile|devlog)|has-img|--art", rel)
             self.assertIn("स्वाध्यायाभ्यसनं", page)                             # the verse in the footer
             self.assertNotIn("feed.xml\" title=\"RSS", page.split("<nav")[1].split("</nav>")[0])  # no RSS in the nav
+            # the nav is Alaṅkāra's dock: its pinned copy ships, its stylesheet before ours, its script before app.js
+            for rel in ("assets/alankara/dock.css", "assets/alankara/dock.js", "assets/alankara/alankara.json"):
+                self.assertTrue(os.path.exists(os.path.join(out, rel)), rel)
+            self.assertLess(page.index("/assets/alankara/dock.css"), page.index("/assets/style.css"))
+            self.assertLess(page.index("/assets/alankara/dock.js"), page.index("/assets/app.js"))
+            self.assertIn('<a href="/c/ai/" class=on aria-current=page><svg class="ic"', page)   # its topic is current
             # the post's tags are buttons that open search: topic, tool, then its own tags (no repeats)
             self.assertIn('data-topic="ai"', page)
             for tag in ("Kīrti", "social", "reliability"):

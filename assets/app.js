@@ -154,7 +154,7 @@
     finally { likeBusy = false; }
   }
 
-  // The gliding lens, used by every group of buttons on the site (the post's buttons, the nav): tinted glass that travels
+  // The gliding lens for the post's buttons (the nav has Alaṅkāra's own, the same motion): tinted glass that travels
   // to the item you point at, in its colour, and fits it (and its name, as it opens). A critically damped spring moves
   // it in small fixed steps, so it glides the same at any frame rate and bends toward a new item instead of restarting;
   // it stretches a little along its path, like a drop.
@@ -197,62 +197,14 @@
       idle = setTimeout(() => { live = false; cur = null; }, 1100);   // keep fitting while a name closes and the lens fades
     });
   }
+  /* ── the nav: Alaṅkāra's dock (assets/alankara/dock.js, a pinned copy, loaded just before this script). It owns the
+     names, the near-white capsule that travels to the page you're on and the gliding lens; moving between pages
+     (below) only tells it where you're going. ── */
   const navEl = $("nav.dock");
-  if (navEl) glide(navEl, $$(".mark, .tabs:not(.pill-ink) a, .icon-btn", navEl));
-
-  /* ── the nav's near-white pill: it sits on the page you're on, and travels to the next one when you move. It carries
-     a dark copy of the tab row inside it, so whatever passes under it reads dark and nothing vanishes on white. ── */
-  let pillEl = null, pillInk = null, tabsEl = null, pillAt = null, pillV = { x: 0, w: 0, o: 0 }, pillRaf = 0, pillLast = 0, pillAlive = 0;
-  const onItem = () => navEl && ($(".tabs:not(.pill-ink) a.on", navEl) || $(".mark.on", navEl));
-  let pillLastGoal = null;
-  const pillGoal = () => {
-    const el = onItem();
-    if (!el) return pillLastGoal ? { ...pillLastGoal, o: 0 } : null;   // no page of the nav: fade away where it is
-    const h = navEl.getBoundingClientRect(), r = el.getBoundingClientRect();
-    pillLastGoal = { x: r.left - h.left - navEl.clientLeft, w: r.width, o: el.classList.contains("mark") ? 0 : 1, y: r.top - h.top - navEl.clientTop, h: r.height };
-    if (pillAt && pillAt.o < 0.02 && pillLastGoal.o === 1) { pillAt.x = pillLastGoal.x; pillAt.w = pillLastGoal.w; }   // reappearing: start on the tab, not from far away
-    return pillLastGoal; };
-  const pillStep = (now) => {
-    let dt = Math.min(0.25, (now - (pillLast || now)) / 1000); pillLast = now;
-    const g = pillGoal(); if (!g) { pillRaf = 0; return; }
-    if (!pillAt) pillAt = { x: g.x, w: g.w, o: g.o };
-    const W = 2 * Math.PI;
-    while (dt > 0) { const s = Math.min(1 / 120, dt); dt -= s;
-      for (const k of ["x", "w", "o"]) { pillV[k] += (W * W * (g[k] - pillAt[k]) - 2 * W * pillV[k]) * s; pillAt[k] += pillV[k] * s; } }
-    pillEl.style.transform = `translate(${pillAt.x.toFixed(2)}px,${g.y.toFixed(2)}px)`;
-    pillEl.style.width = pillAt.w.toFixed(2) + "px"; pillEl.style.height = g.h + "px";
-    if (pillInk) {   // the dark copy lines up with the real row
-      const h = navEl.getBoundingClientRect(), t = tabsEl.getBoundingClientRect();
-      pillInk.style.transform = `translate(${(t.left - h.left - navEl.clientLeft - pillAt.x).toFixed(2)}px,${(t.top - h.top - navEl.clientTop - g.y).toFixed(2)}px)`;
-    }
-    pillEl.style.opacity = Math.max(0, Math.min(1, pillAt.o)).toFixed(3);
-    const still = Math.abs(pillV.x) < 0.3 && Math.abs(pillV.w) < 0.3 && Math.abs(pillV.o) < 0.01 && Math.abs(g.x - pillAt.x) < 0.3 && Math.abs(g.w - pillAt.w) < 0.3 && Math.abs(g.o - pillAt.o) < 0.01;
-    pillRaf = now < pillAlive || !still ? requestAnimationFrame(pillStep) : 0;
-  };
-  const pillKick = (ms = 1400) => { if (!pillEl) return; pillAlive = performance.now() + ms; if (!pillRaf) { pillLast = 0; pillRaf = requestAnimationFrame(pillStep); } };
-  if (navEl && !reduce) {
-    pillEl = document.createElement("span"); pillEl.className = "pill"; pillEl.setAttribute("aria-hidden", "true");
-    tabsEl = $(".tabs", navEl);
-    if (tabsEl) {
-      pillInk = tabsEl.cloneNode(true); pillInk.className = "tabs pill-ink"; pillInk.removeAttribute("id");
-      $$("a", pillInk).forEach((a) => { a.removeAttribute("href"); a.removeAttribute("aria-current"); a.tabIndex = -1; });
-      pillEl.append(pillInk);
-      const real = $$("a", tabsEl), copy = $$("a", pillInk);
-      new MutationObserver(() => real.forEach((a, i) => { copy[i].className = a.className; })).observe(tabsEl, { subtree: true, attributes: true, attributeFilter: ["class"] });
-    }
-    navEl.prepend(pillEl); navEl.classList.add("js-pill");
-    pillKick(600);
-    navEl.addEventListener("transitionrun", () => pillKick());
-    addEventListener("resize", () => { pillAt = null; pillKick(300); });
-    if ("ResizeObserver" in window) new ResizeObserver(() => pillKick(600)).observe(navEl);   // fonts arriving, names opening
-    document.fonts && document.fonts.ready.then(() => { pillAt = null; pillKick(300); });
-  }
-  const setOn = (el) => {
-    if (!navEl) return;
-    $$(".tabs:not(.pill-ink) a, .mark", navEl).forEach((t) => { t.classList.toggle("on", t === el); t === el ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"); });
-    pillKick();
-  };
-  const navItemFor = (path) => navEl && $$(".tabs:not(.pill-ink) a, .mark", navEl).find((t) => new URL(t.href, location.href).pathname === path);
+  const nav = navEl && window.Alankara ? Alankara.dock(navEl, { mode: "pages" }) : null;
+  const setOn = (el) => nav && nav.setCurrent(el);
+  const navItemFor = (path) => nav && nav.itemFor(path);
+  const onItem = () => nav && nav.current();
 
   /* ── search: filters live in the field as chips. While you type, matching topics and tags are offered above the posts;
      whatever is highlighted is what Enter does (a filter is added, a post opens). Tab adds the first filter; "#tag " or
@@ -663,7 +615,7 @@
     shown = url.pathname;
     syncHead(doc);
     document.body.className = doc.body.className;
-    const nextOn = doc.querySelector("nav.dock .tabs a.on, nav.dock .mark.on");
+    const nextOn = doc.querySelector("nav.dock .tabs a.on, nav.dock .home.on");
     setOn(nextOn ? navItemFor(new URL(nextOn.getAttribute("href"), location.href).pathname) : null);
     // the new content arrives just below, softened, and rises into place
     html.classList.remove("ready");

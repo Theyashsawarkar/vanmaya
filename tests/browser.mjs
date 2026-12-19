@@ -217,10 +217,10 @@ ok(curves.length === 1, "one easing curve for every transition " + JSON.stringif
 // clicking a tab travels there: the pill glides to it and the page drifts away before the new page loads (no flicker)
 await page.goto(B + "/"); await page.waitForTimeout(1200);
 { const tabsNow = await page.$$("nav.dock .tabs:not(.pill-ink) a"); const target = await tabsNow.at(-1).getAttribute("href");
-  const x0 = await page.evaluate(() => document.querySelector("nav.dock .pill")?.getBoundingClientRect().left ?? -1);
+  const x0 = await page.evaluate(() => document.querySelector("nav.dock .dock-pill")?.getBoundingClientRect().left ?? -1);
   await tabsNow.at(-1).click();
   await page.waitForTimeout(500);
-  const mid = await page.evaluate(() => ({ leaving: document.documentElement.classList.contains("leaving"), x: document.querySelector("nav.dock .pill").getBoundingClientRect().left, url: location.pathname }));
+  const mid = await page.evaluate(() => ({ leaving: document.documentElement.classList.contains("leaving"), x: document.querySelector("nav.dock .dock-pill").getBoundingClientRect().left, url: location.pathname }));
   await page.waitForURL("**" + target, { timeout: 4000 }).catch(() => {});
   ok(mid.leaving && mid.url === "/" && mid.x !== x0, "a tab click glides the pill and fades the page before leaving " + JSON.stringify({ x0, ...mid }));
   ok(new URL(page.url()).pathname === target, "and then arrives at " + target); }
@@ -235,7 +235,7 @@ await page.goto(B + "/"); await page.waitForTimeout(1200);
   ok(there.alive && there.on === target && there.h1, "a tab opens its page without reloading " + JSON.stringify(there));
   await page.goBack(); await page.waitForFunction(() => location.pathname === "/" && !document.documentElement.classList.contains("leaving"), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(400);
-  const home = await page.evaluate(() => ({ alive: window.__alive === 1, path: location.pathname, markOn: document.querySelector("nav.dock .mark")?.classList.contains("on"), cards: document.querySelectorAll("main .card").length }));
+  const home = await page.evaluate(() => ({ alive: window.__alive === 1, path: location.pathname, markOn: document.querySelector("nav.dock .home")?.classList.contains("on"), cards: document.querySelectorAll("main .card").length }));
   ok(home.alive && home.path === "/" && home.markOn && home.cards > 0, "Back returns home without reloading " + JSON.stringify(home)); }
 // from a topic to one of its posts: the topic stays current, and the pill fits its tab exactly, name and all
 { const topics = await page.$$eval("nav.dock .tabs:not(.pill-ink) a", (as) => as.map((a) => a.getAttribute("href")));
@@ -245,8 +245,8 @@ await page.goto(B + "/"); await page.waitForTimeout(1200);
   await page.evaluate(() => document.querySelector("main a[href^='/p/']").click());
   await page.waitForFunction(() => location.pathname.startsWith("/p/"), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(2200);
-  const fit = await page.evaluate(() => { const on = document.querySelector("nav.dock .tabs:not(.pill-ink) a.on"), pill = document.querySelector("nav.dock .pill");
-    if (!on) return null; const a = on.getBoundingClientRect(), b = pill.getBoundingClientRect(), copy = document.querySelector(".pill-ink a.on .t");
+  const fit = await page.evaluate(() => { const on = document.querySelector("nav.dock .tabs:not(.pill-ink) a.on"), pill = document.querySelector("nav.dock .dock-pill");
+    if (!on) return null; const a = on.getBoundingClientRect(), b = pill.getBoundingClientRect(), copy = document.querySelector(".pill-ink a.on .lb");
     return { href: on.getAttribute("href"), dx: Math.round(Math.abs(a.left - b.left)), dw: Math.round(Math.abs(a.width - b.width)), name: copy && +getComputedStyle(copy).opacity }; });
   ok(fit && fit.href === topic && fit.dx <= 1 && fit.dw <= 1 && fit.name > 0.9, "on a post, the pill fits its topic's tab, name showing " + JSON.stringify({ topic, ...fit })); }
 // back to the top glides: slow in, slow out, paced (not the browser's quick jump)
