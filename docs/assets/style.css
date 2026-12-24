@@ -444,7 +444,10 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
   .featured .body{padding:24px 16px 14px}.featured h2{font-size:clamp(34px,8.5vw,52px)}
 }
 /* touch screens (phones either way up, tablets): thumb-sized tags and menu rows */
-@media (pointer:coarse){.art-head .chip{display:inline-flex;align-items:center;height:44px;padding:0 18px}.menu button{min-height:44px}}
+@media (pointer:coarse){.art-head .chip{display:inline-flex;align-items:center;height:44px;padding:0 18px}.menu button{min-height:44px}
+  .byline a.av{position:relative}.byline a.av::after{content:"";position:absolute;inset:-6px}   /* the 34 px avatar takes a 44 px tap */
+  .sheet .x{width:44px;height:44px}   /* clearing the search */
+}
 /* a phone on its side: the hero fits the short screen above the dock instead of starting below the fold */
 @media (max-height:500px) and (orientation:landscape){
   .hero,.cat-head{padding-top:40px}.art-head{padding-top:40px}

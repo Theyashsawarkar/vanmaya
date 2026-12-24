@@ -314,6 +314,35 @@ for (const [w, h] of [[360, 780], [390, 844], [720, 1595], [844, 390]]) {
     ok(d.inside && d.centred && d.onInside, `with reduced motion the dock stays centred on ${path} ` + JSON.stringify(d));
   }
   await still.close(); }
+// the dock stays while you move between pages: no tab you left keeps a near-white mark (the portfolio once shipped
+// each page's "current" markup in its own tab, and it stayed white after leaving), with and without reduced motion
+for (const motion of ["no-preference", "reduce"]) {
+  const tab = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: motion });
+  const walk = ["/", "/c/ai/", "/p/never-post-twice/", "/404.html"];
+  for (const [i, path] of walk.entries()) {
+    await tab.goto(B + path, { waitUntil: "networkidle" }); await tab.waitForTimeout(500);
+    const to = walk[(i + 1) % walk.length] === "/404.html" ? "/" : walk[(i + 1) % walk.length];
+    await tab.evaluate((u) => { const a = document.createElement("a"); a.href = u; document.getElementById("main").append(a); a.click(); }, to);
+    await tab.waitForFunction((u) => location.pathname === u, to); await tab.waitForTimeout(1600);
+    const white = await tab.evaluate(() => [...document.querySelectorAll("nav.dock a")].filter((a) => !a.classList.contains("on"))
+      .flatMap((a) => [a, ...a.querySelectorAll("*")]).filter((e) => { const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || [0, 0, 0, 0];
+        return (m[3] === undefined || +m[3] > 0.5) && (+m[0] + +m[1] + +m[2]) / 3 > 200; }).map((e) => e.closest("a").getAttribute("href")));
+    ok(white.length === 0, `${motion}: after ${path} → ${to} no tab you left stays white ${JSON.stringify(white)}`);
+  }
+  await tab.close(); }
+// on a touch screen the small round controls take a 44 px tap: the code's Copy pill (30 px tall) and the byline's avatar (34 px)
+if (ENGINE !== "firefox") { const tc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const tp = await tc.newPage(); await tp.goto(B + "/p/never-post-twice/", { waitUntil: "networkidle" });
+  for (const sel of [".prose pre .copy", ".byline a.av"]) {
+    const hit = await tp.evaluate((sel) => { const c = document.querySelector(sel); if (!c) return null; c.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = c.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, at = (x, y) => c.contains(document.elementFromPoint(x, y));
+      return { coarse: matchMedia("(pointer:coarse)").matches, tall: at(cx, cy - 21.5) && at(cx, cy + 21.5), wide: r.width >= 44 || (at(cx - 21.5, cy) && at(cx + 21.5, cy)) }; }, sel);
+    ok(hit && (!hit.coarse || (hit.tall && hit.wide)), `${sel} takes a 44 px tap on touch ` + JSON.stringify(hit));
+  }
+  await tp.tap("#open-search"); await tp.waitForSelector("#sheet.on"); await tp.keyboard.type("post"); await tp.waitForSelector("#sheet.has .x");
+  const x = await tp.evaluate(() => { const b = document.querySelector("#q-clear"); return [b.offsetWidth, b.offsetHeight]; });   // its own size, not the sheet's opening scale
+  ok(x[0] >= 44 && x[1] >= 44, "the search's clear button is 44 px on touch " + JSON.stringify(x));
+  await tc.close(); }
 // every picture shows whole once loaded: the covers in view are decoded and fully visible, on their real preview
 { const pic = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await pic.goto(B + "/p/never-post-twice/", { waitUntil: "networkidle" });
