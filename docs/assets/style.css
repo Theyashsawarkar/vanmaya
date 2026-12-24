@@ -76,11 +76,12 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .hero h1 em{color:var(--ink3)}
 .line{display:block;overflow:hidden;padding-bottom:.28em;margin-bottom:-.2em}   /* room for the serif's descenders (g, y, p) inside the mask, same layout as before */
 .line > span{display:inline-block}
+.hero .line{white-space:nowrap}   /* each line stays one line in any font, so the swap to the serif never moves the page */
 .js .line > span{transform:translateY(105%);transition:transform 1.3s var(--fluid)}
 .js.ready .line > span{transform:none}
 .line:nth-child(2) > span{transition-delay:.12s}
 .hero-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;margin-top:42px}
-.js .hero-foot{opacity:0;transform:translateY(16px);transition:opacity 1.2s .45s var(--fluid),transform 1.2s .45s var(--fluid)}
+.js .hero-foot{opacity:.01;transform:translateY(16px);transition:opacity 1.2s .45s var(--fluid),transform 1.2s .45s var(--fluid)}
 .js.ready .hero-foot{opacity:1;transform:none}
 .hero-foot p{color:var(--ink2);font-size:19px;max-width:46ch;margin:0;line-height:1.55}
 .hero-foot p a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink4);text-underline-offset:4px}
@@ -91,9 +92,21 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 
 /* continue reading */
 
-/* covers: every post's own image, whole, 16:9 (a published post must have one: scripts/build.py) */
-.cover{position:relative;overflow:hidden;background:#0b0b0d center/contain no-repeat;isolation:isolate}
-a:hover /* a post's own image: shown whole (16:9, like the images Kīrti makes), nothing drawn over it */
+/* covers: every post's own image, whole, 16:9 like the images Kīrti makes, nothing drawn over it (a published post
+   must have one: scripts/build.py). It sits on a tiny real preview of itself (--lq) until it has loaded. */
+.cover{position:relative;overflow:hidden;background:#0b0b0d;isolation:isolate}
+.cover[style*="--lq"]{background:var(--lq) center/cover no-repeat,#0b0b0d}
+.cover picture,.cover img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cover img{object-fit:contain}
+
+/* smooth images (app.js smooth()): a picture shows only once it's decoded and glides in over the preview under it;
+   one already cached appears at once. An animation, not a transition, so it never fights an image's own
+   transitions. If the script never runs, the picture shows anyway after 8 s. Starts at .01, not 0, so the browser
+   still counts it as the page's largest paint. */
+.js img.sm:not(.in){opacity:.01;animation:sm-show .9s 8s var(--fluid) forwards}
+.js img.sm.in:not(.now){animation:sm-in .9s var(--fluid)}
+@keyframes sm-in{from{opacity:.01}to{opacity:1}}
+@keyframes sm-show{to{opacity:1}}
 
 /* featured */
 .featured{display:grid;grid-template-columns:1.35fr 1fr;border-radius:var(--r-panel);padding:10px;gap:10px;transition:transform var(--t) var(--fluid)}
@@ -113,7 +126,7 @@ a:hover .go i{transform:translateX(3px) rotate(-45deg)}
 .sec h2{font:400 46px/1 var(--serif);margin:0;letter-spacing:-.02em}
 .sec h2 sup{font:500 13px var(--mono);color:var(--ink3);margin-left:10px;vertical-align:super}
 .sortbtn{position:relative}
-.sortbtn > button{height:42px;padding:0 16px 0 18px;border-radius:999px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
+.sortbtn > button{height:44px;padding:0 16px 0 18px;border-radius:999px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
 .sortbtn > button b{color:var(--ink);font-weight:500}
 .menu{position:absolute;right:0;top:calc(100% + 10px);min-width:200px;padding:6px;border-radius:24px;z-index:40;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;pointer-events:none;transition:opacity var(--t-color) var(--fluid),transform var(--t) var(--fluid)}
 .menu.on{opacity:1;transform:none;pointer-events:auto}
@@ -144,7 +157,7 @@ a:hover .go i{transform:translateX(3px) rotate(-45deg)}
 .empty p{color:var(--ink2);margin:0}
 .empty a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink4);text-underline-offset:4px}
 
-.js .reveal{opacity:0;transform:translateY(34px) scale(.98);filter:blur(8px);transition:opacity 1.1s var(--fluid),transform 1.1s var(--fluid),filter 1.1s var(--fluid)}
+.js .reveal{opacity:.01;transform:translateY(34px) scale(.98);filter:blur(8px);transition:opacity 1.1s var(--fluid),transform 1.1s var(--fluid),filter 1.1s var(--fluid)}
 .js .reveal.in{opacity:1;transform:none;filter:none}
 
 /* search sheet */
@@ -265,9 +278,11 @@ a.chip:hover{background:var(--glass2);color:var(--ink)}
 .prose code{font:.84em var(--mono);background:rgba(255,255,255,.07);padding:2px 7px;border-radius:8px}
 .prose pre{scrollbar-width:thin;scrollbar-color:var(--ink4) transparent;position:relative;margin:32px -28px;padding:26px 28px 24px;border-radius:26px;overflow:auto;font:14.5px/1.75 var(--mono);color:rgba(244,244,242,.88)}
 .prose pre code{background:none;padding:0;font:inherit}
-.prose pre .lang{position:absolute;top:10px;left:28px;font:500 11px var(--mono);color:var(--ink4)}
+.prose pre .lang{position:absolute;top:10px;left:28px;font:500 12px var(--mono);color:var(--ink3)}
 .prose pre .copy{position:absolute;top:12px;right:12px;height:30px;padding:0 12px;border-radius:999px;font:500 12px var(--mono);color:var(--ink2);background:var(--glass-hi);opacity:0;transition:opacity var(--t-color) var(--fluid)}
 .prose pre:hover .copy,.prose pre .copy:focus-visible{opacity:1}
+.prose pre .copy::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tall target around the small button */
+@media (hover:none){.prose pre{padding-top:52px}.prose pre .copy{opacity:1}}   /* no hover on a touch screen: always there, above the code */
 /* Pygments tokens */
 .prose pre .k,.prose pre .kn,.prose pre .kd,.prose pre .kr,.prose pre .kc,.prose pre .ow{color:var(--blue)}
 .prose pre .s,.prose pre .s1,.prose pre .s2,.prose pre .sb,.prose pre .sd,.prose pre .se,.prose pre .si,.prose pre .sh{color:var(--green)}
@@ -345,7 +360,7 @@ main:focus{outline:none}
 .like .num{display:block;overflow:hidden;height:11px;transition:height var(--t) var(--fluid),opacity var(--t-color) var(--fluid);font:600 10px/11px var(--mono);font-variant-numeric:tabular-nums}
 .like .num span{display:block;transition:transform var(--t) var(--fluid)}
 @media (hover:none){.sp .lb{display:none}}
-@media (max-width:700px){
+@media (max-width:700px),(max-width:1100px) and (max-aspect-ratio:4/5){
   .fab{flex-direction:row;right:50%;bottom:calc(84px + env(safe-area-inset-bottom));translate:50% 16px;gap:10px}   /* above the dock */
   .fab.on{translate:50% 0}
   .sp{width:46px;height:46px}.sp .ic{width:44px}
@@ -394,8 +409,9 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
 .fl:active{transform:scale(.94)}
 .fl.rss{--b:var(--peach)}.fl.li{--b:var(--blue)}
 @media (hover:none){.fl .lb{display:none}}
-/* the dock on a phone: icons only; the page you're on keeps its white pill */
-@media (max-width:640px){
+/* the dock on a phone (also a wide one at a small display size, ~720 px, and a portrait tablet): icons only; the
+   page you're on keeps its white pill */
+@media (max-width:700px),(max-width:1100px) and (max-aspect-ratio:4/5){
   nav.dock{padding:5px;gap:0}
   nav .sep{margin:0 3px}
   /* every state hugs the icon evenly: a tap leaves :hover (and .hot) stuck on touch screens, and those must not
@@ -406,17 +422,18 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
   nav.dock .tabs a .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
-@media (max-width:980px){
+@media (max-width:980px),(max-width:1100px) and (max-aspect-ratio:4/5){
   .featured{grid-template-columns:1fr}
   .grid .card,.grid:not(.three) .card:nth-child(n){grid-column:span 3}
   .art{grid-template-columns:minmax(0,1fr);margin-top:56px}.art > div:empty,.toc{display:none}
   .hero-foot,.cat-head .row{flex-direction:column;align-items:flex-start}
 }
-@media (max-width:640px){
+@media (max-width:700px),(max-width:1100px) and (max-aspect-ratio:4/5){
   .wrap{padding:0 18px}
   .grid .card,.grid:not(.three) .card:nth-child(n){grid-column:span 6}
   .grid:not(.three) .card:nth-child(n) h3{font-size:28px}
   .hero{padding-top:80px}
+  .hero h1{font-size:min(calc((100vw - 36px) / 5.4),168px)}   /* "and what broke." fills the width: big on a wide phone, whole on a small one */
   .art-head{padding-top:70px}
   .art-cover{border-radius:28px}
   .prose{font-size:17.5px}
@@ -424,10 +441,21 @@ footer.signoff{position:relative;z-index:2;max-width:760px;margin:150px auto 56p
   .stats{display:none}
   .sec{margin-top:70px}.sec h2{font-size:36px}
   footer.signoff{margin:110px auto 120px}.signoff .sig{font-size:52px}.signoff .verse p[lang=sa]{font-size:20px}
+  .featured .body{padding:24px 16px 14px}.featured h2{font-size:clamp(34px,8.5vw,52px)}
+}
+/* touch screens (phones either way up, tablets): thumb-sized tags and menu rows */
+@media (pointer:coarse){.art-head .chip{display:inline-flex;align-items:center;height:44px;padding:0 18px}.menu button{min-height:44px}}
+/* a phone on its side: the hero fits the short screen above the dock instead of starting below the fold */
+@media (max-height:500px) and (orientation:landscape){
+  .hero,.cat-head{padding-top:40px}.art-head{padding-top:40px}
+  .hero h1,.cat-head h1{font-size:clamp(48px,17vh,96px)}
+  .art-head h1{font-size:clamp(40px,13vh,72px);margin-bottom:18px}
+  .hero-foot{margin-top:24px}.stats{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .js .reveal,.js .line > span,.js .hero-foot{opacity:1;transform:none;filter:none}
+  .js img.sm:not(.in){animation:sm-show 1ms 8s forwards!important}   /* the safety net outlives the reset above */
   @view-transition{navigation:none}
 }
 

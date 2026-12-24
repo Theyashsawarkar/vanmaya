@@ -21,6 +21,7 @@ Images live in posts/media/ and are linked as media/<file>. Standard library
 only; code is highlighted with Pygments when it's installed.
 """
 import argparse
+import base64
 import datetime as dt
 import filecmp
 import hashlib
@@ -30,6 +31,8 @@ import math
 import os
 import re
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -69,7 +72,7 @@ def inline(text):
 
     text = re.sub(r"`([^`]+)`", lambda m: stash(f"<code>{esc(m.group(1))}</code>"), text)
     text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)",
-                  lambda m: stash(f'<img src="{esc(_url(m.group(2)))}" alt="{esc(m.group(1))}" loading="lazy">'), text)
+                  lambda m: stash(f'<img class="sm" src="{esc(_url(m.group(2)))}" alt="{esc(m.group(1))}" loading="lazy" decoding="async">'), text)
 
     def link(m):
         href = _url(m.group(2))
@@ -131,7 +134,7 @@ def markdown(src):
         m = re.fullmatch(r"!\[([^\]]*)\]\(([^)\s]+)\)", text)
         if m:
             cap = f"<figcaption>{inline(m.group(1))}</figcaption>" if m.group(1) else ""
-            out.append(f'<figure><img src="{esc(_url(m.group(2)))}" alt="{esc(m.group(1))}" loading="lazy">{cap}</figure>')
+            out.append(f'<figure><img class="sm" src="{esc(_url(m.group(2)))}" alt="{esc(m.group(1))}" loading="lazy" decoding="async">{cap}</figure>')
         else:
             out.append(f"<p>{inline(text)}</p>")
 
@@ -221,6 +224,93 @@ def markdown(src):
 
 
 # ── Posts ───────────────────────────────────────────────────────────────────
+
+# ── Smooth images (adapted from the portfolio's scripts/imgkit.py) ──────────────
+# A cover sits on a tiny real preview of itself (LQIP, a ~24 px wide WebP as a data URI, cached by the image's
+# content in scripts/lqip.json so a build without ffmpeg is the same), and ships as AVIF/WebP at a few widths in
+# media/sized/<stem>-<digest>-<w>.<ext> (committed; a changed cover gets new names, the old ones are removed).
+
+LQIP_CACHE = os.path.join(ROOT, "scripts", "lqip.json")
+WIDTHS = (400, 600, 900, 1600)
+CODECS = (("avif", ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "30", "-cpu-used", "4"]),
+          ("webp", ["-c:v", "libwebp", "-quality", "82"]))
+
+
+def _digest(path: str) -> str:
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:8]
+
+
+def png_size(path: str) -> tuple[int, int] | None:
+    """Width and height from a PNG's header (shortcut: PNG only, the covers' format; others get no size)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", head[16:24])
+
+
+def lqip(path: str) -> str:
+    """A tiny real preview of the image as a data URI ("" when it can't be made and isn't cached)."""
+    try:
+        key = _digest(path)
+        with open(LQIP_CACHE, encoding="utf-8") as f:
+            cache = json.load(f)
+    except FileNotFoundError:
+        cache = {}
+    except (OSError, ValueError):
+        return ""
+    if key in cache:
+        return cache[key]
+    if not shutil.which("ffmpeg"):
+        return ""
+    try:
+        out = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", "scale=24:-2", "-frames:v", "1",
+                              "-c:v", "libwebp", "-quality", "45", "-f", "webp", "pipe:1"],
+                             capture_output=True, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    cache[key] = "data:image/webp;base64," + base64.b64encode(out).decode()
+    tmp = LQIP_CACHE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(dict(sorted(cache.items())), indent=0) + "\n")
+    os.replace(tmp, LQIP_CACHE)
+    return cache[key]
+
+
+def variants(media: str, name: str) -> dict[str, str]:
+    """AVIF and WebP copies of media/<name> at each width up to its own; srcset strings (empty when none exist)."""
+    src = os.path.join(media, name)
+    size = png_size(src)
+    if not size:
+        return {}
+    stem, digest, sized = os.path.splitext(name)[0], _digest(src), os.path.join(media, "sized")
+    mine = re.compile(rf"^{re.escape(stem)}-([0-9a-f]{{8}})-\d+\.(avif|webp)$")
+    if os.path.isdir(sized):                      # a replaced cover: drop its old copies
+        for old in os.listdir(sized):
+            m = mine.match(old)
+            if m and m.group(1) != digest:
+                os.remove(os.path.join(sized, old))
+    sets: dict[str, list[str]] = {"avif": [], "webp": []}
+    for w in (w for w in WIDTHS if w <= size[0]):
+        for ext, codec in CODECS:
+            file = f"{stem}-{digest}-{w}.{ext}"
+            out = os.path.join(sized, file)
+            if not os.path.exists(out) and shutil.which("ffmpeg"):
+                os.makedirs(sized, exist_ok=True)
+                try:
+                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vf", f"scale={w}:-2", "-frames:v", "1",
+                                    *codec, out + ".part." + ext], check=True, timeout=300)
+                    os.replace(out + ".part." + ext, out)
+                except (OSError, subprocess.SubprocessError):
+                    continue
+            if os.path.exists(out):
+                sets[ext].append(f"/media/sized/{file} {w}w")
+    return {k: ", ".join(v) for k, v in sets.items() if v}
+
 
 class PostError(ValueError):
     pass
@@ -317,24 +407,44 @@ def icon(cat, size=24, cls=""):
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS.get(cat, ICONS["default"])}</svg>')
 
 
+# what each cover's width is on screen, for the browser to pick a copy (the layout's breakpoints, style.css)
+PHONE = "(max-width:700px),(max-width:1100px) and (max-aspect-ratio:4/5)"
+CARD_SIZES = f"{PHONE} 100vw,(max-width:980px) 50vw,600px"
+FEATURED_SIZES = "(max-width:1100px) 100vw,680px"
+ARTICLE_SIZES = "(max-width:1240px) 100vw,1180px"
+
+
 def fmt_date(d, year=False):
     s = f"{d.day} {d.strftime('%b')}"
     return f"{s} {d.year}" if year else s
 
 
 class Site:
-    def __init__(self, cfg, posts, asset_hash, every=None):
-        self.cfg, self.posts, self.v = cfg, posts, asset_hash
+    def __init__(self, cfg, posts, asset_hash, every=None, media=""):
+        self.cfg, self.posts, self.v, self.media = cfg, posts, asset_hash, media
         self.cats = cfg["categories"]
         self.series = cfg.get("series", {})
         self.every = every if every is not None else posts     # listed and upcoming: a series names its coming parts
         self.base = f"https://{cfg['domain']}"
 
     # pieces
-    def cover(self, p, cls="cover"):
-        """The post's own cover image (load_posts makes sure there is one)."""
-        style = f"background-image:url(/media/{esc(p['cover'])});view-transition-name:c-{p['slug']}"
-        return f'<div class="{cls}" style="{style}" role="img" aria-label="{esc(p["title"])}"></div>'
+    def cover(self, p, cls="cover", sizes=CARD_SIZES, first=False, alt=""):
+        """The post's own cover image (load_posts makes sure there is one): it shows only once decoded and glides in
+        (app.js smooth()) over a tiny real preview of itself, as AVIF/WebP sized for its place, the PNG as fallback.
+        first: the cover above the fold, fetched first; every other one waits until it's near."""
+        name, src = p["cover"], os.path.join(self.media, p["cover"])
+        lq, size, sets = lqip(src), png_size(src), variants(self.media, name)
+        style = f"view-transition-name:c-{p['slug']}" + (f";--lq:url({lq})" if lq else "")
+        wh = f' width="{size[0]}" height="{size[1]}"' if size else ""
+        load = ' loading="eager" fetchpriority="high"' if first else ' loading="lazy"'
+        img = f'<img class="sm" src="/media/{esc(name)}" alt="{esc(alt)}"{wh}{load} decoding="async">'
+        srcs = "".join(f'<source type="image/{k}" srcset="{v}" sizes="{sizes}">' for k, v in sets.items())
+        return f'<div class="{cls}" style="{style}"><picture>{srcs}{img}</picture></div>'
+
+    def thumb(self, p):
+        """The smallest WebP copy of a cover, for search results (the PNG when there is none)."""
+        webp = variants(self.media, p["cover"]).get("webp", "")
+        return webp.split(" ")[0] if webp else f"/media/{p['cover']}"
 
     def parts(self, key):
         """A series' posts, oldest first (listed and coming)."""
@@ -375,7 +485,7 @@ class Site:
   <div class="row hero-foot"><p>{esc(s["blurb"])}</p><div class="ic glass">{icon(s.get("category", ""), 34)}</div></div>
 </section>'''
         if listed:
-            body = head + self.sec("Parts", n) + f'<div class="grid" id="list">{"".join(self.card(q) for q in listed)}</div>'
+            body = head + self.sec("Parts", n) + f'<div class="grid" id="list">{"".join(self.card(q, i == 0) for i, q in enumerate(listed))}</div>'
         else:
             body = head + '<div class="empty glass on"><h2>Part one is on its way</h2><p>The first part of this series comes out soon.</p></div>'
         return self.page(f"/s/{key}/", s["title"], s["blurb"], body, current=s.get("category", ""), page_class="topic")
@@ -385,9 +495,9 @@ class Site:
         return (f'<div class="meta"><time datetime="{p["date"]}">{fmt_date(p["date"])}</time><span class="dot"></span>'
                 f'<span>{mins}</span><span class="likes" data-likes="{p["slug"]}" hidden>{HEART}<b></b></span></div>')
 
-    def card(self, p):
+    def card(self, p, first=False):
         return (f'<a class="card glass lit reveal" href="/p/{p["slug"]}/" data-slug="{p["slug"]}" data-date="{p["date"]}" '
-                f'data-title="{esc(p["title"])}">{self.cover(p)}<div class="body"><span class="cat">{esc(self.cats[p["category"]]["title"])}{self.part_label(p)}</span>'
+                f'data-title="{esc(p["title"])}">{self.cover(p, first=first)}<div class="body"><span class="cat">{esc(self.cats[p["category"]]["title"])}{self.part_label(p)}</span>'
                 f'<h3>{esc(p["title"])}</h3><p>{esc(p["summary"])}</p>{self.meta_row(p)}</div></a>')
 
     def nav(self, current):
@@ -436,6 +546,8 @@ class Site:
         likes = os.environ.get("VANMAYA_LIKES_API", a.get("likes_api", ""))   # tests: "" (no real Worker)
         cats = [[k, c["title"].replace(" & infra", ""), icon(k, 16)] for k, c in self.cats.items()]   # every topic, for search
         cfg = json.dumps({"likes": likes, "author": a["author_url"], "cats": cats}, ensure_ascii=False).replace("</", "<\\/")
+        # only the serif is preloaded (the titles: without it they rewrap when it lands); preloading Inter too took
+        # bandwidth from the cover, the largest paint (throttled phone: 1.2 s without it, 1.4-1.9 s with it)
         return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -457,7 +569,6 @@ class Site:
 <link rel="icon" href="/assets/logo.svg?v={self.v}" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="{esc(a["title"])}" href="/feed.xml">
 <link rel="preload" href="/assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/alankara/dock.css?v={self.v}">
 <link rel="stylesheet" href="/assets/style.css?v={self.v}">
 <script>document.documentElement.classList.add("js");window.VM={cfg}</script>
@@ -507,7 +618,7 @@ class Site:
 <p>Things I built and what broke: my own desktop, tools and agents. Follow along with <a href="/feed.xml">RSS</a>.</p></div>'''
             return self.page("/", a["title"], a["description"], body, current="home", page_class="home")
         f = ps[0]
-        featured = f'''<a class="featured glass lit reveal" href="/p/{f["slug"]}/" data-slug="{f["slug"]}">{self.cover(f)}
+        featured = f'''<a class="featured glass lit reveal" href="/p/{f["slug"]}/" data-slug="{f["slug"]}">{self.cover(f, sizes=FEATURED_SIZES, first=True)}
   <div class="body"><span class="cat">Latest · {esc(self.cats[f["category"]]["title"])}</span><h2>{esc(f["title"])}</h2><p>{esc(f["summary"])}</p>
   <div class="read">{self.meta_row(f, long=True)}<span class="go">Read<i aria-hidden="true">→</i></span></div></div></a>'''
         rest = ps[1:]
@@ -526,7 +637,7 @@ class Site:
   <div class="row hero-foot"><p>{esc(c["blurb"])}</p><div class="ic glass">{icon(key, 34)}</div></div>
 </section>'''
         if ps:
-            body = head + self.sec("Posts", n) + f'<div class="grid" id="list">{"".join(self.card(p) for p in ps)}</div>'
+            body = head + self.sec("Posts", n) + f'<div class="grid" id="list">{"".join(self.card(p, i == 0) for i, p in enumerate(ps))}</div>'
         else:
             body = head + '<div class="empty glass on"><h2>Nothing here yet</h2><p>The first post in this topic is on its way.</p></div>'
         return self.page(f"/c/{key}/", c["title"], c["blurb"], body, current=key, page_class="topic")
@@ -561,7 +672,7 @@ class Site:
   <p class="sub">{esc(p["summary"])}</p>
   <div class="byline glass"><a class="av" href="{esc(a["author_url"])}" aria-hidden="true" tabindex="-1">YS</a><span><a class="me" href="{esc(a["author_url"])}">{esc(a["author"])}</a> · <time datetime="{p["date"]}">{fmt_date(p["date"], year=True)}</time> · {p["minutes"]} min read</span></div>
 </header>
-{self.cover(p, "art-cover cover")}
+{self.cover(p, "art-cover cover", sizes=ARTICLE_SIZES, first=True, alt=p["title"])}
 {self.series_box(p)}
 <div class="art{" no-toc" if not toc else ""}">
   {toc or "<div></div>"}
@@ -598,7 +709,7 @@ class Site:
     def index_json(self):
         return json.dumps([{"s": p["slug"], "t": p["title"], "d": p["summary"], "c": p["category"],
                             "ct": self.cats[p["category"]]["title"], "o": p["tool"], "g": p["tags"], "date": str(p["date"]),
-                            "m": p["minutes"], "i": f"/media/{p['cover']}"}
+                            "m": p["minutes"], "i": f"/media/{p['cover']}", "th": self.thumb(p)}
                            for p in self.posts], ensure_ascii=False, separators=(",", ":"))
 
     def feed(self):
@@ -641,7 +752,8 @@ def build(out, posts_dir, cfg_path=CONFIG):
     day = today(cfg)
     posts = [p for p in every if p["date"] <= day]          # listed: home, categories, search, feed, sitemap
     upcoming = [p for p in every if p["date"] > day]        # their pages are up (posts scheduled to link them
-    site = Site(cfg, posts, asset_hash(), every)            # work), listed from their day, unindexed till then
+    site = Site(cfg, posts, asset_hash(), every,             # work), listed from their day, unindexed till then
+                os.path.join(posts_dir, "media"))
     files = {
         "index.html": site.home(), "404.html": site.not_found(), "feed.xml": site.feed(),
         "sitemap.xml": site.sitemap(), "index.json": site.index_json(), "CNAME": cfg["domain"] + "\n",

@@ -289,6 +289,40 @@ await page.goto(B + "/"); await page.waitForTimeout(1200);
   const t = await page.evaluate(() => ({ open: document.querySelector("#sheet").classList.contains("on"), topic: document.querySelectorAll("#qtoks .tok.topic").length }));
   ok(t.open && t.topic === 1, "the topic tag opens search in that topic " + JSON.stringify(t));
   await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+// phones: nothing runs off the side on any page, and a phone at a small display size (~720 px wide) still gets the
+// phone layout (one column of cards); the featured post keeps its own layout (a stray selector once dropped it)
+for (const [w, h] of [[360, 780], [390, 844], [720, 1595], [844, 390]]) {
+  const ph = await browser.newPage({ viewport: { width: w, height: h } });
+  for (const path of ["/", "/p/never-post-twice/", "/c/ai/", "/404.html"]) {
+    await ph.goto(B + path, { waitUntil: "networkidle" });
+    const over = await ph.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ok(over <= 0, `no sideways scroll at ${w}×${h} on ${path} (${over} px)`);
+  }
+  await ph.goto(B + "/", { waitUntil: "networkidle" });
+  const lay = await ph.evaluate(() => ({ featured: getComputedStyle(document.querySelector(".featured")).display,
+    cols: getComputedStyle(document.querySelector("#list")).gridTemplateColumns.split(" ").length, card: document.querySelector("#list .card").getBoundingClientRect().width / document.querySelector("#list").getBoundingClientRect().width }));
+  ok(lay.featured === "grid" && (w > 800 || lay.card > 0.95), `phone layout at ${w}×${h} ` + JSON.stringify(lay));
+  await ph.close();
+}
+// with reduced motion (Android "Remove animations") the dock stays centred and whole, the page's tab inside it: on
+// the portfolio a reset of its transform once slid it half off the screen
+{ const still = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  for (const path of ["/", "/c/ai/"]) {
+    await still.goto(B + path, { waitUntil: "networkidle" }); await still.waitForTimeout(400);
+    const d = await still.evaluate(() => { const r = document.querySelector("nav.dock").getBoundingClientRect(), on = document.querySelector("nav.dock .on").getBoundingClientRect();
+      return { inside: r.left >= 0 && r.right <= innerWidth, centred: Math.abs(r.left + r.width / 2 - innerWidth / 2) <= 1, onInside: on.left >= r.left && on.right <= r.right }; });
+    ok(d.inside && d.centred && d.onInside, `with reduced motion the dock stays centred on ${path} ` + JSON.stringify(d));
+  }
+  await still.close(); }
+// every picture shows whole once loaded: the covers in view are decoded and fully visible, on their real preview
+{ const pic = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await pic.goto(B + "/p/never-post-twice/", { waitUntil: "networkidle" });
+  await pic.waitForFunction(() => { const i = document.querySelector(".art-cover img"); return i.classList.contains("in") && getComputedStyle(i).opacity === "1"; }, null, { timeout: 5000 }).catch(() => {});
+  const c = await pic.evaluate(() => { const i = document.querySelector(".art-cover img");
+    return { in: i.classList.contains("in"), opacity: getComputedStyle(i).opacity, loaded: i.complete && i.naturalWidth > 0, cls: document.documentElement.scrollWidth <= innerWidth,
+      lq: /url\("?data:image\/webp/.test(getComputedStyle(i.closest(".cover")).backgroundImage) }; });
+  ok(c.in && c.opacity === "1" && c.loaded && c.lq, "the post's cover glides in whole over its real preview " + JSON.stringify(c));
+  await pic.close(); }
 ok(errors.length === 0, "no JavaScript errors " + JSON.stringify(errors));
 // drafts are never published
 ok((await page.goto(B + "/p/draft-one/")).status() === 404, "drafts aren't published");

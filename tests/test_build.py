@@ -1,6 +1,8 @@
 """The builder: Markdown, posts, drafts, pages and --check."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -113,7 +115,12 @@ class Site(unittest.TestCase):
             self.assertIn('href="https://theyashsawarkar.dev/"', page)       # the name opens the portfolio
             self.assertIn('id="like"', page)
             # the real cover, never a blurred stand-in
-            self.assertIn("background-image:url(/media/never-post-twice.png)", page)
+            self.assertRegex(page, r'<div class="art-cover cover" style="view-transition-name:c-never-post-twice[^"]*">'
+                                   r'<picture>.*?<img class="sm" src="/media/never-post-twice.png" alt="[^"]+" '
+                                   r'width="\d+" height="\d+" loading="eager" fetchpriority="high"')
+            home = read(os.path.join(out, "index.html"))
+            self.assertEqual(home.count('fetchpriority="high"'), 1, "only the cover above the fold is fetched first")
+            self.assertIn('loading="lazy"', home)
             for rel in ("index.html", "p/never-post-twice/index.html", "assets/style.css", "assets/app.js"):
                 with open(os.path.join(out, rel)) as f:
                     self.assertNotRegex(f.read(), r"art-(linux|ai|backend|mobile|devlog)|has-img|--art", rel)
@@ -132,6 +139,8 @@ class Site(unittest.TestCase):
             with open(os.path.join(out, "index.json")) as f:
                 post = next(p for p in json.load(f) if p["s"] == "never-post-twice")
             self.assertEqual(post["g"], ["social", "reliability"])
+            self.assertNotIn("/", post["t"], "t is the title")                 # search's small cover is th, not t
+            self.assertTrue(post["th"].startswith("/media/"), post["th"])
 
     def test_index_json_covers_resolve_on_the_blog(self):
         # index.json is read by other sites (the portfolio's Blog page): each cover `i` is a path on the blog,
@@ -252,6 +261,35 @@ class Site(unittest.TestCase):
             with open(os.path.join(out, "index.html"), "a") as f:
                 f.write("x")
             self.assertEqual(build.main(["--check", "--posts", FIX, "--out", out]), 1)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+class SmoothImages(unittest.TestCase):
+    def test_sized_copies_follow_the_cover_and_a_replaced_one_drops_the_old(self):
+        with tempfile.TemporaryDirectory() as media:
+            src = os.path.join(media, "made-up.png")
+            def paint(colour):
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color={colour}:s=640x360",
+                                "-frames:v", "1", src], check=True, timeout=60)
+            paint("red")
+            self.assertEqual(build.png_size(src), (640, 360))
+            sets = build.variants(media, "made-up.png")
+            self.assertRegex(sets["webp"], r"^/media/sized/made-up-[0-9a-f]{8}-400\.webp 400w, /media/sized/made-up-[0-9a-f]{8}-600\.webp 600w$")
+            self.assertIn("avif", sets)                                        # never wider than the picture itself
+            first = sorted(os.listdir(os.path.join(media, "sized")))
+            self.assertEqual(len(first), 4)
+            paint("blue")                                                      # the same name, a new picture
+            build.variants(media, "made-up.png")
+            second = sorted(os.listdir(os.path.join(media, "sized")))
+            self.assertEqual(len(second), 4)
+            self.assertFalse(set(first) & set(second), "the old copies are gone")
+
+    def test_a_file_that_isnt_a_png_gets_no_size_and_no_copies(self):
+        with tempfile.TemporaryDirectory() as media:
+            with open(os.path.join(media, "x.png"), "wb") as f:
+                f.write(b"\x89PNG made up")
+            self.assertIsNone(build.png_size(os.path.join(media, "x.png")))
+            self.assertEqual(build.variants(media, "x.png"), {})
 
 
 if __name__ == "__main__":

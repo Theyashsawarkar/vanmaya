@@ -17,6 +17,23 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const main = $("#main");
 
+  /* ── smooth images: an img.sm shows only once it's decoded, gliding in over the tiny real preview under it
+     (style.css "smooth images"); one already in the cache appears at once, so a return visit never fades. Pages
+     swapped in and search results are caught by the observer. ── */
+  function smooth(root) {
+    if (!root || !root.querySelectorAll) return;
+    for (const img of root.querySelectorAll("img.sm:not(.in)")) {
+      if (img.dataset.sm) continue; img.dataset.sm = "1";
+      if (img.complete && img.naturalWidth) { img.classList.add("now", "in"); continue; }
+      const show = () => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { const go = () => img.classList.add("in"); requestAnimationFrame(go); setTimeout(go, 40); });   // a frame, or 40 ms in a paused view
+      img.addEventListener("load", show, { once: true });
+      img.addEventListener("error", () => img.classList.add("now", "in"), { once: true });
+    }
+  }
+  smooth(document);
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) smooth(n.matches("img.sm") ? n.parentNode : n); })
+    .observe(document.body, { childList: true, subtree: true });
+
   /* ── toast ── */
   const toastEl = $("#toast");
   let toastTimer;
@@ -267,7 +284,7 @@
     words.forEach((w) => { s = s.replace(new RegExp("(" + esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
     return s;
   };
-  const thumb = (p) => `<span class="th"><img src="${esc(p.i)}" alt="" loading="lazy"></span>`;
+  const thumb = (p) => `<span class="th"><img class="sm" src="${esc(p.th || p.i)}" alt="" loading="lazy" decoding="async"></span>`;
   const postRow = (p, words, i) => `<a class="res ${i === sel ? "on" : ""}" role="option" aria-selected="${i === sel}" data-i="${i}" href="/p/${p.s}/">${thumb(p)}<span><b>${hl(p.t, words)}</b>` +
     `<small>${esc(p.ct)}${p.o ? " · " + esc(p.o) : ""}${(p.g || []).length ? " · #" + p.g.map(esc).join(" #") : ""} · ${fmtDate(p.date)} · ${p.m} min</small></span><span class="act">↵ open</span></a>`;
   function addToken(s) {
@@ -311,7 +328,7 @@
     const it = items[sel];
     hintEl.innerHTML = `<span>↑ ↓ move</span><span>↵ ${it && it.s ? "add filter" : "open"}</span><span>tab add filter</span>${tokens.length ? "<span>⌫ remove filter</span>" : ""}<span>esc ${q.value ? "clear" : "close"}</span>`;
     const p = it && it.p;
-    prevEl.innerHTML = p ? `<div class="pv-cov"><img src="${esc(p.i)}" alt=""></div>` +
+    prevEl.innerHTML = p ? `<div class="pv-cov"><img class="sm" src="${esc(p.i)}" alt="" decoding="async"></div>` +
       `<small>${esc(p.ct)} · ${fmtDate(p.date)} · ${p.m} min</small><h4>${esc(p.t)}</h4><p>${esc(p.d)}</p>` +
       `<div class="pv-tags">${tagsOf(p).map((t) => `<button type="button" class="s-pill tag" data-tag="${esc(t)}"># ${esc(t)}</button>`).join("")}</div><a class="pv-go" href="/p/${p.s}/">Read the post ↵</a>`
       : `<div class="pv-empty">${it && it.s ? "Enter adds this filter" : "Nothing to preview"}</div>`;
